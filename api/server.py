@@ -586,7 +586,7 @@ def get_financiamiento():
 # cada proveedor.
 MATERIALES_CURADOS = {
     "23": [  # Cerámica Norte
-        "CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25",
+        "CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25",   # Loma Negra común (la OFERTA es ...0005)
         "HIERRO Aº TORS.Ø 10-BR X 12MT.",
         "LADRILLO HUECO DE 1º 18X18X25-5",
     ],
@@ -611,13 +611,48 @@ MATERIALES_CURADOS = {
     # duplicado por nombre de obra, pendiente de fusionar.
     "206": ["CABLE UNIPOLAR 2,5 MM2"],           # Electro Punto
     "21":  ["PLACA DE DURLOCK 9,5 MM"],          # Construcciones en Seco (Orlando)
-    "122": ["CAÑO 110 AWADUCT X 4 MTS"],         # Serinar
+    # Serinar (Juan, 29/11/2026): «solo vamos a poner el caño awaduct de 110, el
+    # inodoro Capea y un caño hidro3 de media azul». El caño lleva su histórico
+    # viejo (2024) y la lista nueva (oct-26), ver MATERIALES_COD_PROV.
+    "122": [
+        "CAÑO 110 AWADUCT X 4 MTS",
+        "INODORO CAPEA ITALIANA.",
+        "CAÑO SAL.H3 X 1/2`` X 6 MTS. AZUL",
+    ],
     #
     # ⚠ La lista curada de Serinar deja AFUERA sus 20 accesorios a proposito:
     # tienen UN solo precio cada uno, todos del 2022-12-07. Sirven para
     # comparar un punto, no para graficar una serie — por eso la pantalla
     # decia «sin datos» cuando se los elegia.
 }
+
+# ⚠ CADA ITEM CURADO SE BUSCA POR EL CODIGO DEL PROVEEDOR (cod_prov), NO POR EL
+# NOMBRE (Juan, 29/11/2026: «pongamos codigo de proveedor, asi no busca por
+# nombre»). El proveedor cambia la descripcion de una lista a otra: Ceramica
+# Norte paso de «(LOMA NEGRA)-25» a «(LOMA NEGRA) - 25» y el hierro sumo
+# «- 7.40 KG»; buscando el texto, cemento, hierro y ladrillo se quedaban en
+# septiembre. El codigo distingue lo que el nombre no: la OFERTA del Loma Negra
+# es 050502100010005 y el comun 050502100010006 (el comun es el que va).
+# El codigo se compara sin ceros adelante (una carga manual lo guardo como
+# 50502100010006).
+#
+# El historico viejo (origen HISTORICO, 2018 a sep-26, y el Awaduct de 2024) no
+# tenia cod_prov: se le cargo el 29/11/2026 (127 filas, respaldo en
+# sibra-obra-repo/_respaldos/cotizaciones_cod_prov_materiales_20261129.json).
+# Un item sin codigo aca (cable, Durlock) sigue por nombre.
+MATERIALES_COD_PROV = {
+    ("23", "CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25"): "050502100010006",
+    ("23", "HIERRO Aº TORS.Ø 10-BR X 12MT."): "050510401010004",
+    ("23", "LADRILLO HUECO DE 1º 18X18X25-5"): "050504401010003",
+    ("122", "CAÑO 110 AWADUCT X 4 MTS"): "CAÑOAWA110X4",
+    ("122", "INODORO CAPEA ITALIANA."): "INODITAL",
+    ("122", "CAÑO SAL.H3 X 1/2`` X 6 MTS. AZUL"): "CAÑOH313AZUL",
+}
+
+
+def _cod_prov_norm(cod) -> str:
+    return str(cod or "").strip().upper().lstrip("0")
+
 
 # El "proveedor" UOCRA es ficticio: lo usa Obra para meter la mano de obra en
 # el mismo circuito de precios. En Materiales no va — la mano de obra tiene su
@@ -648,7 +683,11 @@ def _cotizaciones_material(id_proveedor: str, descripcion: str | None = None) ->
     ensambla no se puede desempalmar."""
     filas = db.leer_cotizaciones(id_proveedor)
     if descripcion:
-        filas = [r for r in filas if r.get("DESCRIPCION") == descripcion]
+        cod = _cod_prov_norm(MATERIALES_COD_PROV.get((id_proveedor, descripcion)))
+        if cod:
+            filas = [r for r in filas if _cod_prov_norm(r.get("COD_PROV")) == cod]
+        else:
+            filas = [r for r in filas if r.get("DESCRIPCION") == descripcion]
     return filas
 
 
@@ -681,7 +720,7 @@ def get_materiales_items(id_proveedor):
 
     curados = MATERIALES_CURADOS.get(id_proveedor)
     if curados:
-        items = [{"descripcion": d, "cotizaciones": conteo.get(d, 0)} for d in curados]
+        items = [{"descripcion": d, "cotizaciones": len(_cotizaciones_material(id_proveedor, d))} for d in curados]
     else:
         items = [{"descripcion": d, "cotizaciones": n} for d, n in sorted(conteo.items())]
     return jsonify(items)

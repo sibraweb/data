@@ -830,7 +830,7 @@ def leer_cotizaciones(id_proveedor: str) -> list[dict]:
     with _conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT descripcion, fecha, precio FROM cotizaciones "
+                "SELECT descripcion, cod_prov, fecha, precio FROM cotizaciones "
                 "WHERE id_proveedor = %s AND fecha <> '' AND precio <> '' "
                 "ORDER BY fecha",
                 (id_proveedor,),
@@ -843,6 +843,7 @@ def leer_cotizaciones(id_proveedor: str) -> list[dict]:
         except (TypeError, ValueError):
             continue
         resultado.append({"ID_PROVEEDOR": id_proveedor, "DESCRIPCION": r["descripcion"],
+                          "COD_PROV": (r["cod_prov"] or "").strip(),
                           "FECHA": str(r["fecha"])[:10], "PRECIO": precio})
     _cache_set(key, resultado)
     return resultado
