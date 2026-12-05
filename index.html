@@ -72,6 +72,7 @@
   .botonera-ajuste button:disabled { color: var(--gray-300); cursor: not-allowed; }
   .cmp-frase { font-size: 17px; line-height: 1.45; background: var(--white); border-left: 4px solid #1F6FEB; padding: 12px 16px; border-radius: 6px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
   .cmp-frase:empty { display: none; }
+  .cmp-frase .aviso { font-size: 14px; color: #8a5a00; }
   @media (max-width: 700px) {
     .tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 12px 0; }
     .tab-btn { white-space: nowrap; padding: 10px 12px; }
@@ -286,9 +287,9 @@ const INDICES_AJUSTE = [
   { value: 'dolar_a3500', label: '÷ Dólar A3500 (BCRA)' },
   { value: 'dolar_bna_divisa', label: '÷ Dólar BNA divisa' },
   { value: 'dolar_bna_billete', label: '÷ Dólar BNA billete' },
-  { value: 'hierro', label: '÷ Hierro (barra Ø10mm, Cerámica Norte)' },
-  { value: 'cemento', label: '÷ Cemento (bolsa 25kg Loma Negra, Cerámica Norte)' },
-  { value: 'ladrillo', label: '÷ Ladrillo hueco 18x18x25 (Cerámica Norte)' },
+  { value: 'hierro', label: '÷ Hierro (barra Ø10mm, Cerámica Norte, sin IVA)' },
+  { value: 'cemento', label: '÷ Cemento (bolsa 25kg Loma Negra, Cerámica Norte, sin IVA)' },
+  { value: 'ladrillo', label: '÷ Ladrillo hueco 18x18x25 (Cerámica Norte, sin IVA)' },
   // ⚠ UOCRA faltaba en la lista, no en el motor: el server ya resolvía
   // «uocra:OFICIAL» desde siempre (SERIES_MULTI_COLUMNA) y la pantalla nunca
   // lo ofreció. Juan, 2026-09-09: «me gustaría que los materiales se puedan
@@ -905,6 +906,7 @@ function render() {
             </div>
           ` : ''}
         </div>
+        ${v.esMateriales ? `<p class="estado">Precios de lista de los proveedores, <b>sin IVA</b>: el job que lee cada lista le saca el IVA antes de guardarla.</p>` : ''}
         ${v.esAlquiler ? `<p class="estado" style="color:var(--red)">Fuente discontinuada (Buenos Aires Data) — no hay datos después de agosto 2019. Sirve como referencia histórica, no para decisiones con precios de hoy.</p>` : ''}
         ${v.esFinanciamiento ? `<div id="fin-tarjetas-${v.id}"></div>` : ''}
         ${v.esCertificados ? `
@@ -2335,9 +2337,16 @@ const CATALOGO = [
   ['icc_cordoba:GENERAL', 'ICC Córdoba · general', 'Construcción', 'nivel', 'costo construccion'],
   ['icc_santa_fe:GENERAL', 'ICC Santa Fe · general', 'Construcción', 'nivel', 'costo construccion'],
   // Materiales (precio real del proveedor)
-  ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'Cemento · bolsa 25 kg Loma Negra', 'Materiales (precio real)', 'nivel', 'ceramica norte portland'],
-  ['mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.', 'Hierro · barra Ø10 mm', 'Materiales (precio real)', 'nivel', 'acero ceramica norte'],
-  ['mat:23|LADRILLO HUECO DE 1º 18X18X25-5', 'Ladrillo hueco 18x18x25', 'Materiales (precio real)', 'nivel', 'ceramica norte'],
+  ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'Cemento · bolsa 25 kg Loma Negra', 'Materiales (precio real, sin IVA)', 'nivel', 'ceramica norte portland'],
+  ['mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.', 'Hierro · barra Ø10 mm', 'Materiales (precio real, sin IVA)', 'nivel', 'acero ceramica norte'],
+  ['mat:23|LADRILLO HUECO DE 1º 18X18X25-5', 'Ladrillo hueco 18x18x25', 'Materiales (precio real, sin IVA)', 'nivel', 'ceramica norte'],
+  // Los demás curados (MATERIALES_CURADOS del server), cada uno con el
+  // proveedor que eligió Juan (13/09 y 29/11/2026).
+  ['mat:122|CAÑO 110 AWADUCT X 4 MTS', 'Caño Awaduct 110 × 4 m (Serinar)', 'Materiales (precio real, sin IVA)', 'nivel', 'cloaca pvc sanitario'],
+  ['mat:122|INODORO CAPEA ITALIANA.', 'Inodoro Capea (Serinar)', 'Materiales (precio real, sin IVA)', 'nivel', 'sanitario'],
+  ['mat:122|CAÑO SAL.H3 X 1/2`` X 6 MTS. AZUL', 'Caño H3 ½" × 6 m azul (Serinar)', 'Materiales (precio real, sin IVA)', 'nivel', 'agua hidro3 termofusion'],
+  ['mat:206|CABLE UNIPOLAR 2,5 MM2', 'Cable unipolar 2,5 mm² (Electro Punto)', 'Materiales (precio real, sin IVA)', 'nivel', 'electrico'],
+  ['mat:21|PLACA DE DURLOCK 9,5 MM', 'Placa Durlock 9,5 mm (Construcciones en Seco)', 'Materiales (precio real, sin IVA)', 'nivel', 'yeso seco'],
   // Mano de obra
   ['uocra:OFICIAL', 'UOCRA · oficial (hora)', 'Mano de obra', 'nivel', 'jornal salario basico'],
   ['uocra:OFICIAL_ESPECIALIZADO', 'UOCRA · oficial especializado (hora)', 'Mano de obra', 'nivel', 'jornal'],
@@ -2374,6 +2383,10 @@ const CMP_UNIDAD = {
   'mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25': ['bolsa de cemento', 'bolsas de cemento'],
   'mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.': ['barra de hierro Ø10', 'barras de hierro Ø10'],
   'mat:23|LADRILLO HUECO DE 1º 18X18X25-5': ['ladrillo hueco', 'ladrillos huecos'],
+  'mat:122|CAÑO 110 AWADUCT X 4 MTS': ['caño Awaduct 110', 'caños Awaduct 110'],
+  'mat:122|INODORO CAPEA ITALIANA.': ['inodoro Capea', 'inodoros Capea'],
+  'mat:122|CAÑO SAL.H3 X 1/2`` X 6 MTS. AZUL': ['caño H3 ½"', 'caños H3 ½"'],
+  'mat:21|PLACA DE DURLOCK 9,5 MM': ['placa Durlock', 'placas Durlock'],
   'uocra:OFICIAL': ['hora de oficial UOCRA', 'horas de oficial UOCRA'],
   'uocra:OFICIAL_ESPECIALIZADO': ['hora de oficial especializado UOCRA', 'horas de oficial especializado UOCRA'],
   'uocra:MEDIO_OFICIAL': ['hora de medio oficial UOCRA', 'horas de medio oficial UOCRA'],
@@ -2676,6 +2689,11 @@ async function cargarComparar() {
         frase += dif < 0.5 ? ' Quedaron prácticamente <b>empatadas</b>.' : ` <b>${g.s.nombre}</b> quedó ${_cpctAbs(dif)} por encima de ${p.s.nombre}.`;
       }
     }
+    // Una serie que corta mucho antes que las otras no se compara en el mismo
+    // período: se dice, para no leer «del 2024 al 2026» donde hay 2024 nomás.
+    const ultimaMs = new Date(ultima);
+    const viejas = conDatos.filter(f => (ultimaMs - new Date(f.pts.at(-1).k)) / 864e5 > 60);
+    if (viejas.length) frase += `<br><span class="aviso">⚠ ${_lista(viejas.map(f => `${f.s.nombre} llega solo hasta ${_cfecha(f.pts.at(-1).k)}`))}: no hay precios más nuevos.</span>`;
     const tasas = conDatos.filter(f => f.esTasa);
     if (tasas.length) frase += `<br><span class="nota">${_lista(tasas.map(f => f.s.nombre))} ${tasas.length > 1 ? 'son tasas o puntos' : 'es una tasa o va en puntos'}: no se ajusta y va en su unidad, en el eje de la derecha.</span>`;
     fraseEl.innerHTML = frase;
@@ -2713,7 +2731,7 @@ async function cargarComparar() {
       : `Cada valor se divide por ${_lista(nombresAj)} de esa fecha${aj.length > 1 ? ' (por todos a la vez)' : ''}.`
         + (E.modo === 'hoy' ? ' «A valores de hoy» lo vuelve a multiplicar por el valor de hoy de esos mismos índices.' : ''))
       + (mensual ? ' Cada valor va con el índice de su fecha; los índices mensuales, con el de su mes (si todavía no publicó, el anterior).' : '')
-      + (ver.some(s => s.id.startsWith('mat:')) ? ' Materiales: precio de lista de Cerámica Norte.' : '');
+      + ([...ver, ...aj].some(s => s.id.startsWith('mat:')) ? ' Materiales: precio de lista del proveedor, sin IVA (el job que lee la lista le saca el IVA). Mirá «Llega hasta»: un material sin lista nueva queda en su último precio.' : '');
     estadoEl.textContent = `${conDatos.reduce((n, f) => n + f.pts.length, 0).toLocaleString('es-AR')} datos`;
   } catch (err) {
     fraseEl.textContent = '';
