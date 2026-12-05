@@ -54,7 +54,7 @@ from rem_estimaciones import construir_curva_mensual, resumen_por_anio
 from rem_historial import CANTIDAD as REM_HISTORIAL_N, armar_publicacion, fechas_publicaciones
 from resumen import resumen_serie
 from resumen import variacion as calcular_variacion
-from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, cauciones,
+from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, cauciones, cpi_usa,
                       dolares, icc, indec_obra_publica, investing, mav, ripte,
                       salarios, smvm, tim, uocra, yahoo)
 
@@ -96,6 +96,9 @@ SERIES = {
     "icc_buenos_aires": {"tab": "ICC_BUENOS_AIRES", "fecha_col": "FECHA", "valor_col": "GENERAL"},
     "icc_cordoba": {"tab": "ICC_CORDOBA", "fecha_col": "FECHA", "valor_col": "GENERAL"},
     "icc_santa_fe": {"tab": "ICC_SANTA_FE", "fecha_col": "FECHA", "valor_col": "GENERAL"},
+    # Inflación de EE.UU. (CPI-U, BLS), para ajustar por dólar Y por la
+    # pérdida de poder de compra del dólar. Juan, 05/12/2026.
+    "cpi_usa": {"tab": "CPI_USA", "fecha_col": "FECHA", "valor_col": "VALOR"},
 }
 
 # Series BCRA simples ("fecha"/"valor") que se vuelcan 1:1 a su propia hoja,
@@ -310,6 +313,7 @@ SERIES_SIMPLES_SUPABASE = {
     # Las tres de mora estaban en SERIES_BCRA_DIARIAS pero NO acá: el job
     # escribía en la Sheet vieja y la base se quedó en 09/09-10/09.
     "USO_JUSTICIA", "TM20", "ADELANTOS_GRANDES",
+    "CPI_USA",
 }
 SERIES_ANCHAS_SUPABASE = {
     "DOLAR", "UOCRA", "APYMECO", "CAC", "SALARIOS",
@@ -1545,6 +1549,17 @@ def refrescar_dolar():
     print(f"[scheduler] DOLAR +{n} filas")
 
 
+def refrescar_cpi_usa(desde_anio: int | None = None):
+    """CPI de EE.UU. (BLS). Mensual; se piden los dos últimos años (un solo
+    pedido de los 25 diarios que da el BLS sin clave). El histórico desde 1996
+    se carga con `refrescar_cpi_usa(1996)`."""
+    desde_anio = desde_anio or dt.date.today().year - 1
+    filas = [{"FECHA": x["fecha"], "VALOR": x["valor"]} for x in cpi_usa.fetch(desde_anio)]
+    n = _guardar_simple("CPI_USA", filas)
+    print(f"[scheduler] CPI_USA +{n} meses desde {desde_anio}")
+    return n
+
+
 DOLAR_OFICIAL_HEADERS = ["A3500", "BNA_BILLETE_COMPRA", "BNA_BILLETE_VENTA",
                          "BNA_DIVISA_COMPRA", "BNA_DIVISA_VENTA"]
 
@@ -1863,6 +1878,7 @@ FUENTES_MANUALES = {
     "bcra_mensuales": refrescar_bcra_mensuales,
     "dolar": refrescar_dolar,
     "dolar_oficial": refrescar_dolar_oficial,
+    "cpi_usa": refrescar_cpi_usa,
     "caucion": refrescar_caucion,
     "mav": refrescar_mav,
     "ripte": refrescar_ripte,
@@ -1909,7 +1925,7 @@ _SERIE_DE_FUENTE = {
     "ripte": ("RIPTE", "RIPTE"), "icc": ("ICC_CABA", "GENERAL"),
     "salarios": ("SALARIOS", "INDICE_TOTAL"), "apymeco": ("APYMECO", "INDICE_GENERAL"),
     "dolar": ("DOLAR", "OFICIAL_VENTA"), "caucion": ("CAUCION", "TASA_1D"),
-    "dolar_oficial": ("DOLAR", "A3500"),
+    "dolar_oficial": ("DOLAR", "A3500"), "cpi_usa": ("CPI_USA", "_"),
     "mav": ("CHEQUES", "NO_GARANTIZADO_CORTO"), "riesgo_pais": ("RIESGO_PAIS", "_"),
     "merval": ("MERVAL", "_"), "tim": ("TIM", "_"),
     "bna_tasas": ("BNA_TASAS", "DESCUBIERTO_NO_SOLICITADO"),

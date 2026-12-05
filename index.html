@@ -35,6 +35,54 @@
   .subtab-btn { border: 0; border-right: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .subtab-btn:last-child { border-right: 0; }
   .subtab-btn.active { background: var(--ink); color: var(--white); }
+  .subtabs-bar { max-width: 1200px; margin: 0 auto; padding: 14px 24px 0; }
+  .subtabs-bar .subtabs { margin-bottom: 6px; }
+  .grupo-ayuda { margin: 2px 0 0; font-size: 13px; color: var(--gray-700); }
+  main { padding-top: 12px; }
+  /* Comparar */
+  .cmp-elegir { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; background: var(--white); padding: 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .cmp-elegir { flex-direction: column; align-items: stretch; gap: 14px; }
+  .cmp-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cmp-fila > .rotulo { width: 110px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-700); }
+  .cmp-chips { display: contents; }
+  .chip-sel { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; font-weight: 600; border-width: 2px; cursor: default; }
+  .chip-x { border: 0; background: transparent; font-size: 16px; line-height: 1; cursor: pointer; color: var(--gray-700); padding: 0 4px; }
+  .chip-x:hover { color: var(--red); }
+  .chip-chico { font-size: 12px; padding: 3px 10px; color: var(--gray-700); }
+  .chip.activo { background: var(--ink); color: var(--white); border-color: var(--ink); }
+  .cmp-rapidos { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .cmp-sin { font-size: 13px; color: var(--gray-700); }
+  .cmp-caja { position: relative; flex: 1 1 260px; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
+  .cmp-caja label, .cmp-opciones .rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-700); }
+  .cmp-caja input { padding: 9px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; }
+  .cmp-caja input:focus { outline: 2px solid var(--ink); }
+  .cmp-lista { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; max-height: 340px; overflow-y: auto; background: var(--white); border: 1px solid var(--gray-300); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); margin-top: 4px; }
+  .cmp-grupo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-700); padding: 8px 12px 4px; background: var(--gray-100); }
+  .cmp-op { padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  .cmp-op:hover { background: #EEF4FF; }
+  .cmp-op.sel { font-weight: 700; }
+  .cmp-vacio { padding: 10px 12px; font-size: 13px; color: var(--gray-700); }
+  .cmp-swap { height: 42px; width: 42px; border: 1px solid var(--gray-300); border-radius: 50%; background: var(--white); font-size: 18px; cursor: pointer; }
+  .cmp-swap:hover { background: var(--gray-100); }
+  .cmp-ejemplos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0; font-size: 13px; color: var(--gray-700); }
+  .chip { border: 1px solid var(--gray-300); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .chip:hover { border-color: var(--ink); }
+  .cmp-opciones { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 12px; }
+  .cmp-opciones > div { display: flex; flex-direction: column; gap: 4px; }
+  .botonera-ajuste button:disabled { color: var(--gray-300); cursor: not-allowed; }
+  .cmp-frase { font-size: 17px; line-height: 1.45; background: var(--white); border-left: 4px solid #1F6FEB; padding: 12px 16px; border-radius: 6px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .cmp-frase:empty { display: none; }
+  @media (max-width: 700px) {
+    .tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 12px 0; }
+    .tab-btn { white-space: nowrap; padding: 10px 12px; }
+    .subtabs-bar { padding: 10px 12px 0; }
+    .subtabs { display: flex; overflow-x: auto; }
+    .subtab-btn { white-space: nowrap; }
+    main { padding: 12px; }
+    .cmp-ejemplos { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+    .chip { white-space: nowrap; }
+    .cmp-frase { font-size: 15px; }
+  }
   .chks { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 560px; }
   .chk-serie { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-transform: none !important; letter-spacing: 0 !important; color: var(--ink) !important; cursor: pointer; }
   .muestra { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
@@ -156,6 +204,7 @@
 <div id="estado-sync" style="max-width:1200px;margin:6px auto 0;padding:0 12px;font-size:12px;color:var(--muted,#5A6060)"></div>
 <div id="kpi-uso" title="Uso de la base Supabase (plan free = 500 MB)" style="max-width:1200px;margin:4px auto 0;padding:0 12px;font-size:12px"></div>
 
+<div id="subtabs" class="subtabs-bar"></div>
 <main>
   <div id="ventanas"></div>
 </main>
@@ -267,8 +316,8 @@ const INDICES_AJUSTE = [
 const APYMECO_SERIES = [
   { value: 'apymeco:INDICE_GENERAL', label: 'APYMECO · General' },
   { value: 'apymeco:MATERIALES', label: 'APYMECO · Materiales' },
-  { value: 'construccion:MANO_DE_OBRA', label: 'Índice propio (APYMECO) · Mano de obra' },
-  { value: 'construccion:PROVISIONES', label: 'Índice propio (APYMECO) · Provisiones' },
+  { value: 'apymeco:MANO_DE_OBRA', label: 'APYMECO · Mano de obra' },
+  { value: 'apymeco:PROVISIONES', label: 'APYMECO · Provisiones' },
   { value: 'cac:COSTO_CONSTRUCCION', label: 'CAMARCO · Costo de construcción' },
   { value: 'cac:MATERIALES', label: 'CAMARCO · Materiales' },
   { value: 'cac:MANO_DE_OBRA', label: 'CAMARCO · Mano de obra' },
@@ -324,6 +373,7 @@ const PALETA_TRAMOS = ['#B08800', '#C2410C', '#9333EA', '#0D9488', '#BE123C', '#
 
 const VENTANAS = [
   { id: 'resumen', nombre: 'Resumen', esResumen: true },
+  { id: 'comparar', nombre: 'Comparar', esComparar: true },
   { id: 'uocra', nombre: 'UOCRA', familia: 'uocra', nombreSerie: 'UOCRA · Oficial', proyectable: true, esUocra: true },
   { id: 'ripte', nombre: 'RIPTE', familia: 'ripte', nombreSerie: 'RIPTE', proyectable: true },
   { id: 'dolar', nombre: 'Dólar', familia: 'dolar', esDolar: true },
@@ -424,12 +474,13 @@ function crearSelect(id, opciones, labelKey, valueKey) {
 }
 
 function render() {
-  tabsEl.innerHTML = VENTANAS.filter(v => !v.padre).map((v, i) =>
-    `<button class="tab-btn${i === 0 ? ' active' : ''}" data-id="${v.id}">${v.nombre}</button>`
+  tabsEl.innerHTML = GRUPOS.map((g, i) =>
+    `<button class="tab-btn${i === 0 ? ' active' : ''}" data-id="${g.id}" title="${g.ayuda}">${g.nombre}</button>`
   ).join('');
 
   ventanasEl.innerHTML = VENTANAS.map((v, i) => {
     if (v.esDolarOficial) return htmlDolarOficial(v);
+    if (v.esComparar) return htmlComparar(v);
     if (v.esRedet) {
       return `
         <section class="ventana${i === 0 ? ' active' : ''}" id="ventana-${v.id}">
@@ -717,7 +768,6 @@ function render() {
 
     return `
       <section class="ventana${i === 0 ? ' active' : ''}" id="ventana-${v.id}">
-        ${v.esDolar ? subtabsDolar('dolar') : ''}
         <div class="controles">
           ${v.esCertificados ? '' : `
           <div class="campo">
@@ -899,8 +949,15 @@ function render() {
       </section>`;
   }).join('');
 
-  document.querySelectorAll('.tab-btn, .subtab-btn').forEach(btn => {
-    btn.addEventListener('click', () => activarVentana(btn.dataset.id));
+  tabsEl.addEventListener('click', e => {
+    const b = e.target.closest('.tab-btn');
+    if (!b) return;
+    const g = GRUPOS.find(x => x.id === b.dataset.id);
+    activarVentana(ultimoHijo[g.id] || g.hijos[0]);
+  });
+  document.getElementById('subtabs').addEventListener('click', e => {
+    const b = e.target.closest('.subtab-btn');
+    if (b) activarVentana(b.dataset.id);
   });
   // Dólar oficial: cualquier control redibuja (los datos ya están en memoria).
   document.querySelectorAll('#ventana-dolaroficial select:not([id^="sel-rango-"]), #ventana-dolaroficial input[type=checkbox]').forEach(el => {
@@ -1746,6 +1803,7 @@ async function cargarVentana(v) {
   const rango = document.getElementById(`sel-rango-${v.id}`)?.value || 'todo';
 
   if (v.esDolarOficial) return cargarDolarOficial(v);
+  if (v.esComparar) return cargarComparar();
 
   if (v.esResumen) {
     try {
@@ -2102,18 +2160,12 @@ const DOLAR_OF_SERIES = [
 ];
 let dolarOficialFilas = null;   // la hoja DOLAR entera, se pide una vez
 
-function subtabsDolar(activo) {
-  const b = (id, txt) => `<button type="button" class="subtab-btn${activo === id ? ' active' : ''}" data-id="${id}">${txt}</button>`;
-  return `<div class="subtabs">${b('dolar', 'Todos los dólares')}${b('dolaroficial', 'Dólar oficial · A3500 y Nación')}</div>`;
-}
-
 function htmlDolarOficial(v) {
   const checks = DOLAR_OF_SERIES.map(s => `
     <label class="chk-serie"><input type="checkbox" id="dof-${s.key}" ${s.on ? 'checked' : ''}>
       <span class="muestra" style="background:${s.color}"></span>${s.label}</label>`).join('');
   return `
     <section class="ventana" id="ventana-${v.id}">
-      ${subtabsDolar('dolaroficial')}
       <p class="nota" style="margin-top:0"><strong>A3500</strong>: la referencia del BCRA, un solo valor por día; la usan CAMARCO y los contratos en dólares.
         <strong>BNA divisa</strong>: la transferencia (importar un equipo, pagar afuera).
         <strong>BNA billete</strong>: el efectivo en ventanilla.
@@ -2235,12 +2287,493 @@ async function cargarDolarOficial(v) {
   }
 }
 
+// ── COMPARAR: cualquier índice contra cualquier otro ────────────────────────
+// Juan, 05/12/2026: «quiero que sea muy intuitiva para cualquiera que la mire,
+// y también la posibilidad de cruzar cualquier índice con cualquier otro».
+//
+// Todo se calcula acá con lo que devuelve /api/ajustar (nominal), así anda
+// igual con el server local y con la página publicada (SbIndices).
+//
+// ⚠ SE CRUZA POR MES CUANDO UNA DE LAS DOS ES MENSUAL. UOCRA trae el día 1 y
+// el IPC el último día: cruzar por fecha exacta no daría ningún punto. Se toma
+// el último dato de cada mes de las dos y se comparan los meses que tienen
+// las dos. Con dos diarias, se cruza día a día (el dato de B en o antes del
+// día de A, con hasta 7 días de atraso).
+//
+// ⚠ LAS TASAS NO SE «GANAN» EN %: BADLAR de 30 a 35 es +5 puntos, no +16,7 %.
+// Si una de las dos es tasa o puntos, se muestran en su unidad, en dos ejes.
+const CATALOGO = [
+  // Dólar
+  ['dolar:dolar_a3500', 'Dólar A3500 (BCRA, referencia)', 'Dólar', 'nivel', 'mayorista oficial referencia'],
+  ['dolar:dolar_bna_divisa', 'Dólar BNA divisa', 'Dólar', 'nivel', 'nacion transferencia importacion'],
+  ['dolar:dolar_bna_billete', 'Dólar BNA billete', 'Dólar', 'nivel', 'nacion efectivo'],
+  ['dolar:dolar_oficial', 'Dólar oficial (promedio bancos)', 'Dólar', 'nivel', 'minorista'],
+  ['dolar:dolar_mayorista', 'Dólar mayorista (dolarapi)', 'Dólar', 'nivel', ''],
+  ['dolar:dolar_blue', 'Dólar blue', 'Dólar', 'nivel', 'informal paralelo'],
+  ['dolar:dolar_mep', 'Dólar MEP', 'Dólar', 'nivel', 'bolsa'],
+  ['dolar:dolar_ccl', 'Dólar CCL', 'Dólar', 'nivel', 'contado con liqui'],
+  ['dolar:dolar_tarjeta', 'Dólar tarjeta', 'Dólar', 'nivel', ''],
+  ['dolar:dolar_cripto', 'Dólar cripto', 'Dólar', 'nivel', 'usdt'],
+  // Inflación y ajuste
+  ['ipc_nivel', 'Inflación · IPC INDEC', 'Inflación y ajuste', 'nivel', 'precios consumidor ipc'],
+  ['cpi_usa', 'Inflación de EE.UU. (CPI)', 'Inflación y ajuste', 'nivel', 'usa estados unidos dolar constante bls'],
+  ['cer', 'CER', 'Inflación y ajuste', 'nivel', 'coeficiente estabilizacion'],
+  ['uva', 'UVA', 'Inflación y ajuste', 'nivel', 'hipotecario'],
+  ['uvi', 'UVI (vivienda)', 'Inflación y ajuste', 'nivel', ''],
+  ['icl', 'ICL (alquileres)', 'Inflación y ajuste', 'nivel', 'alquiler locacion'],
+  ['uso_justicia', 'Tasa de uso de justicia (índice)', 'Inflación y ajuste', 'nivel', 'judicial deuda 14290'],
+  // Construcción
+  ['cac:COSTO_CONSTRUCCION', 'CAMARCO · costo de la construcción', 'Construcción', 'nivel', 'cac camara'],
+  ['cac:MATERIALES', 'CAMARCO · materiales', 'Construcción', 'nivel', 'cac'],
+  ['cac:MANO_DE_OBRA', 'CAMARCO · mano de obra', 'Construcción', 'nivel', 'cac'],
+  ['camarco_vial:SIN_GF', 'CAMARCO · indicador vial', 'Construcción', 'nivel', 'ruta camino'],
+  ['apymeco:INDICE_GENERAL', 'APYMECO · general', 'Construcción', 'nivel', ''],
+  ['apymeco:MATERIALES', 'APYMECO · materiales', 'Construcción', 'nivel', ''],
+  ['apymeco:MANO_DE_OBRA', 'APYMECO · mano de obra', 'Construcción', 'nivel', ''],
+  ['icc_buenos_aires:GENERAL', 'ICC Buenos Aires · general', 'Construcción', 'nivel', 'costo construccion provincia'],
+  ['icc_caba:GENERAL', 'ICC CABA · general', 'Construcción', 'nivel', 'costo construccion ciudad'],
+  ['icc_cordoba:GENERAL', 'ICC Córdoba · general', 'Construcción', 'nivel', 'costo construccion'],
+  ['icc_santa_fe:GENERAL', 'ICC Santa Fe · general', 'Construcción', 'nivel', 'costo construccion'],
+  // Materiales (precio real del proveedor)
+  ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'Cemento · bolsa 25 kg Loma Negra', 'Materiales (precio real)', 'nivel', 'ceramica norte portland'],
+  ['mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.', 'Hierro · barra Ø10 mm', 'Materiales (precio real)', 'nivel', 'acero ceramica norte'],
+  ['mat:23|LADRILLO HUECO DE 1º 18X18X25-5', 'Ladrillo hueco 18x18x25', 'Materiales (precio real)', 'nivel', 'ceramica norte'],
+  // Mano de obra
+  ['uocra:OFICIAL', 'UOCRA · oficial (hora)', 'Mano de obra', 'nivel', 'jornal salario basico'],
+  ['uocra:OFICIAL_ESPECIALIZADO', 'UOCRA · oficial especializado (hora)', 'Mano de obra', 'nivel', 'jornal'],
+  ['uocra:MEDIO_OFICIAL', 'UOCRA · medio oficial (hora)', 'Mano de obra', 'nivel', 'jornal'],
+  ['uocra:AYUDANTE', 'UOCRA · ayudante (hora)', 'Mano de obra', 'nivel', 'jornal'],
+  ['salarios:INDICE_TOTAL', 'Salarios INDEC · total', 'Mano de obra', 'nivel', 'sueldo'],
+  ['salarios:PRIVADO_REGISTRADO', 'Salarios INDEC · privado registrado', 'Mano de obra', 'nivel', 'sueldo'],
+  ['ripte', 'RIPTE', 'Mano de obra', 'nivel', 'salario remuneracion'],
+  // Tasas
+  ['badlar', 'BADLAR (bancos privados)', 'Tasas (% anual)', 'tasa', 'plazo fijo'],
+  ['tamar', 'TAMAR', 'Tasas (% anual)', 'tasa', ''],
+  ['tm20', 'TM20', 'Tasas (% anual)', 'tasa', 'plazo fijo'],
+  ['depositos_30d', 'Plazo fijo 30 días', 'Tasas (% anual)', 'tasa', 'depositos'],
+  ['adelantos_cta_cte', 'Adelantos en cuenta corriente', 'Tasas (% anual)', 'tasa', 'descubierto'],
+  ['prestamos_personales', 'Préstamos personales', 'Tasas (% anual)', 'tasa', ''],
+  ['bna_tasas:ADELANTOS_ACUERDO', 'BNA · descubierto con acuerdo', 'Tasas (% anual)', 'tasa', 'nacion'],
+  ['cert_bna_tna_grandes', 'Descuento de certificados BNA · grandes', 'Tasas (% anual)', 'tasa', 'nacion'],
+  ['cert_bna_tna_mipyme', 'Descuento de certificados BNA · MiPyME', 'Tasas (% anual)', 'tasa', 'nacion pyme'],
+  ['caucion:TASA_1D', 'Caución 1 día', 'Tasas (% anual)', 'tasa', 'byma'],
+  ['caucion:TASA_30D', 'Caución 30 días', 'Tasas (% anual)', 'tasa', 'byma'],
+  // Mercado
+  ['riesgo_pais', 'Riesgo país', 'Mercado', 'puntos', 'embi'],
+  ['merval', 'MERVAL', 'Mercado', 'nivel', 'acciones bolsa'],
+].map(([id, nombre, grupo, tipo, claves]) => ({ id, nombre, grupo, tipo, claves }));
+
+// Para la frase de «una medida en la otra»: con qué palabras se cuenta una
+// unidad de cada serie. Las que no están (índices) se dicen por su nombre.
+const _ds = n => ['dólar', `dólares (${n})`];
+const CMP_UNIDAD = {
+  'dolar:dolar_a3500': _ds('A3500'), 'dolar:dolar_bna_divisa': _ds('BNA divisa'),
+  'dolar:dolar_bna_billete': _ds('BNA billete'), 'dolar:dolar_oficial': _ds('oficial'),
+  'dolar:dolar_mayorista': _ds('mayorista'), 'dolar:dolar_blue': _ds('blue'), 'dolar:dolar_mep': _ds('MEP'),
+  'dolar:dolar_ccl': _ds('CCL'), 'dolar:dolar_tarjeta': _ds('tarjeta'), 'dolar:dolar_cripto': _ds('cripto'),
+  'mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25': ['bolsa de cemento', 'bolsas de cemento'],
+  'mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.': ['barra de hierro Ø10', 'barras de hierro Ø10'],
+  'mat:23|LADRILLO HUECO DE 1º 18X18X25-5': ['ladrillo hueco', 'ladrillos huecos'],
+  'uocra:OFICIAL': ['hora de oficial UOCRA', 'horas de oficial UOCRA'],
+  'uocra:OFICIAL_ESPECIALIZADO': ['hora de oficial especializado UOCRA', 'horas de oficial especializado UOCRA'],
+  'uocra:MEDIO_OFICIAL': ['hora de medio oficial UOCRA', 'horas de medio oficial UOCRA'],
+  'uocra:AYUDANTE': ['hora de ayudante UOCRA', 'horas de ayudante UOCRA'],
+};
+
+// Juan, 05/12/2026 (segunda vuelta): «poder dividir por más índices, por
+// ejemplo por dólar y por inflación de USA»; «a valores de hoy: dividir por
+// dólar y multiplicar por el de hoy, al tipo de cambio de hoy cuánto valía
+// una silla hace dos años»; «ajustar más de una cosa, cemento y sueldos,
+// ambos corregidos por los mismos índices».
+//
+// LA CUENTA, UNA SOLA: con los índices de ajuste D1…Dn,
+//   ajustado(t)        = P(t) / (D1(t) · … · Dn(t))
+//   a valores de hoy   = P(t) · (D1(hoy)/D1(t)) · … · (Dn(hoy)/Dn(t))
+// «Dólar + inflación de EE.UU.» = pasar a dólares y llevar esos dólares a
+// dólares de hoy, y volver a pesos al tipo de cambio de hoy.
+const CMP_EJEMPLOS = [
+  { t: '¿El cemento subió en dólares?', ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25'], aj: ['dolar:dolar_a3500'], modo: 'evolucion' },
+  { t: 'Cemento y UOCRA en dólares constantes', ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'uocra:OFICIAL'], aj: ['dolar:dolar_a3500', 'cpi_usa'], modo: 'evolucion' },
+  { t: '¿Cuánto valdría hoy lo que costaba antes?', ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.'], aj: ['dolar:dolar_a3500'], modo: 'hoy' },
+  { t: '¿UOCRA le gana a la inflación?', ver: ['uocra:OFICIAL', 'salarios:INDICE_TOTAL'], aj: ['ipc_nivel'], modo: 'evolucion' },
+  { t: 'Costo de construcción en dólares', ver: ['cac:COSTO_CONSTRUCCION'], aj: ['dolar:dolar_a3500'], modo: 'medida' },
+  { t: '¿Cuántas bolsas de cemento vale una hora de oficial?', ver: ['uocra:OFICIAL'], aj: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25'], modo: 'medida' },
+  { t: 'Hierro, cemento y CAMARCO materiales', ver: ['mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.', 'mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'cac:MATERIALES'], aj: [], modo: 'evolucion' },
+];
+const CMP_AJUSTES_RAPIDOS = [
+  ['Sin ajuste', []],
+  ['Dólar', ['dolar:dolar_a3500']],
+  ['Dólar + inflación de EE.UU.', ['dolar:dolar_a3500', 'cpi_usa']],
+  ['Inflación (IPC)', ['ipc_nivel']],
+];
+const CMP_PERIODOS = [['1a', '1 año'], ['2a', '2 años'], ['3a', '3 años'], ['5a', '5 años'], ['10a', '10 años'], ['todo', 'Todo']];
+const CMP_MODOS = [
+  ['evolucion', 'Evolución', 'Todas arrancan en 100 al principio del período: se ve cuál subió más, ya ajustadas.'],
+  ['hoy', 'A valores de hoy', 'Cada precio del pasado llevado a hoy con los índices de ajuste: cuánto valdría hoy.'],
+  ['medida', 'Medida en el ajuste', 'El valor dividido por el ajuste: el cemento en dólares, la hora de oficial en bolsas de cemento.'],
+];
+const CMP_COLORES = ['#1F6FEB', '#B08800', '#5A6060', '#E10600', '#0891B2', '#8957E5'];
+const CMP_MAX = 6;
+const cmpEstado = { ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'uocra:OFICIAL'], aj: ['dolar:dolar_a3500'], periodo: '3a', modo: 'evolucion' };
+const cmpCache = new Map();
+
+const _sinTildes = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const cmpSerie = id => CATALOGO.find(c => c.id === id);
+const _cfecha = f => f.length === 7 ? `${f.slice(5)}/${f.slice(0, 4)}` : `${f.slice(8)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+const _cpct = x => `${x >= 0 ? '+' : ''}${x.toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`;
+const _cpctAbs = x => _cpct(Math.abs(x)).replace('+', '');
+const _cnum = (x, d) => x.toLocaleString('es-AR', { maximumFractionDigits: d ?? (Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 0.1 ? 2 : 4) });
+const _lista = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
+
+function htmlComparar(v) {
+  const caja = (lado, rotulo, ph) => `
+    <div class="cmp-fila">
+      <span class="rotulo">${rotulo}</span>
+      <div class="cmp-chips" id="cmp-${lado}-chips"></div>
+      <div class="cmp-caja">
+        <input id="cmp-${lado}-txt" type="text" autocomplete="off" placeholder="${ph}" title="${ph}">
+        <div class="cmp-lista" id="cmp-${lado}-lista" hidden></div>
+      </div>
+      ${lado === 'aj' ? `<div class="cmp-rapidos">${CMP_AJUSTES_RAPIDOS.map((r, i) => `<button type="button" class="chip chip-chico" data-rap="${i}">${r[0]}</button>`).join('')}</div>` : ''}
+    </div>`;
+  return `
+    <section class="ventana" id="ventana-${v.id}">
+      <div class="cmp-elegir">
+        ${caja('ver', 'Quiero ver', '+ Agregar: cemento, UOCRA, dólar, inflación…')}
+        ${caja('aj', 'Ajustado por', '+ Agregar índice (podés poner varios)')}
+      </div>
+      <div class="cmp-ejemplos"><span>Ejemplos:</span>${CMP_EJEMPLOS.map((e, i) => `<button type="button" class="chip" data-ej="${i}">${e.t}</button>`).join('')}</div>
+      <div class="cmp-opciones">
+        <div><span class="rotulo">Período</span><div class="botonera-ajuste" id="cmp-periodo">${CMP_PERIODOS.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join('')}</div></div>
+        <div><span class="rotulo">Cómo verlo</span><div class="botonera-ajuste" id="cmp-modo">${CMP_MODOS.map(([k, t, ayuda]) => `<button type="button" data-k="${k}" title="${ayuda}">${t}</button>`).join('')}</div></div>
+      </div>
+      <div class="cmp-frase" id="cmp-frase"></div>
+      <div class="estado" id="estado-${v.id}"></div>
+      <div class="chart-box"><canvas id="chart-${v.id}"></canvas></div>
+      <div class="tabla-wrap" id="cmp-tabla-wrap" hidden>
+        <table class="tabla-resumen"><thead id="cmp-thead"></thead><tbody id="cmp-tbody"></tbody></table>
+      </div>
+      <p class="nota" id="cmp-nota"></p>
+    </section>`;
+}
+
+function cmpPintarChips() {
+  for (const lado of ['ver', 'aj']) {
+    document.getElementById(`cmp-${lado}-chips`).innerHTML = cmpEstado[lado].map((id, i) => `
+      <span class="chip chip-sel"${lado === 'ver' ? ` style="border-color:${CMP_COLORES[i % CMP_COLORES.length]}"` : ''}>
+        ${lado === 'ver' ? `<span class="muestra" style="background:${CMP_COLORES[i % CMP_COLORES.length]}"></span>` : ''}${cmpSerie(id)?.nombre || id}
+        <button type="button" class="chip-x" data-lado="${lado}" data-id="${id.replace(/"/g, '&quot;')}" title="Sacar">×</button></span>`).join('')
+      || (lado === 'aj' ? '<span class="cmp-sin">Sin ajuste: valores nominales, en pesos corrientes.</span>' : '');
+  }
+}
+
+function cmpPintarLista(lado) {
+  const txt = document.getElementById(`cmp-${lado}-txt`);
+  const lista = document.getElementById(`cmp-${lado}-lista`);
+  const q = _sinTildes(txt.value.trim()).split(/\s+/).filter(Boolean);
+  // Para ajustar solo sirven niveles: dividir por una tasa no tiene sentido.
+  const hay = CATALOGO.filter(c => (lado === 'ver' || c.tipo === 'nivel')
+    && !cmpEstado[lado].includes(c.id)
+    && q.every(p => _sinTildes(`${c.nombre} ${c.grupo} ${c.claves}`).includes(p)));
+  let grupo = null;
+  lista.innerHTML = hay.length ? hay.map(c => {
+    const cab = c.grupo !== grupo ? `<div class="cmp-grupo">${c.grupo}</div>` : '';
+    grupo = c.grupo;
+    return `${cab}<div class="cmp-op" data-id="${c.id.replace(/"/g, '&quot;')}">${c.nombre}</div>`;
+  }).join('') : '<div class="cmp-vacio">No hay ninguna serie con ese nombre.</div>';
+  lista.hidden = false;
+}
+
+function cmpAgregar(lado, id) {
+  if (!cmpEstado[lado].includes(id) && cmpEstado[lado].length < CMP_MAX) cmpEstado[lado].push(id);
+  const txt = document.getElementById(`cmp-${lado}-txt`);
+  txt.value = '';
+  cmpPintarLista(lado);
+  cargarComparar();
+}
+
+function iniciarComparar() {
+  for (const lado of ['ver', 'aj']) {
+    const txt = document.getElementById(`cmp-${lado}-txt`);
+    const lista = document.getElementById(`cmp-${lado}-lista`);
+    txt.addEventListener('focus', () => cmpPintarLista(lado));
+    txt.addEventListener('input', () => cmpPintarLista(lado));
+    txt.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const p = lista.querySelector('.cmp-op'); if (p) cmpAgregar(lado, p.dataset.id); }
+      if (e.key === 'Escape') txt.blur();
+    });
+    txt.addEventListener('blur', () => setTimeout(() => { lista.hidden = true; txt.value = ''; }, 150));
+    // mousedown y no click: el click llega después del blur, con la lista ya cerrada
+    lista.addEventListener('mousedown', e => {
+      const op = e.target.closest('.cmp-op');
+      if (op) { e.preventDefault(); cmpAgregar(lado, op.dataset.id); }
+    });
+  }
+  const sec = document.getElementById('ventana-comparar');
+  sec.addEventListener('click', e => {
+    const x = e.target.closest('.chip-x');
+    if (x) { cmpEstado[x.dataset.lado] = cmpEstado[x.dataset.lado].filter(i => i !== x.dataset.id); cargarComparar(); return; }
+    const ej = e.target.closest('[data-ej]');
+    if (ej) { const E = CMP_EJEMPLOS[Number(ej.dataset.ej)]; Object.assign(cmpEstado, { ver: [...E.ver], aj: [...E.aj], modo: E.modo }); cargarComparar(); return; }
+    const rap = e.target.closest('[data-rap]');
+    if (rap) { cmpEstado.aj = [...CMP_AJUSTES_RAPIDOS[Number(rap.dataset.rap)][1]]; cargarComparar(); return; }
+    const b = e.target.closest('#cmp-periodo button, #cmp-modo button');
+    if (b && !b.disabled) { cmpEstado[b.closest('#cmp-periodo') ? 'periodo' : 'modo'] = b.dataset.k; cargarComparar(); }
+  });
+  // Un link puede traer la comparación armada: #comparar?v=…~…&a=…&p=…&m=…
+  const m = location.hash.match(/^#comparar\?(.*)$/);
+  if (m) {
+    const q = new URLSearchParams(m[1]);
+    const ids = k => (q.get(k) || '').split('~').filter(cmpSerie);
+    if (q.has('v')) cmpEstado.ver = ids('v').slice(0, CMP_MAX);
+    if (q.has('a')) cmpEstado.aj = ids('a').slice(0, CMP_MAX);
+    if (q.get('p')) cmpEstado.periodo = q.get('p');
+    if (q.get('m')) cmpEstado.modo = q.get('m');
+  }
+}
+
+async function cmpTraer(id) {
+  if (cmpCache.has(id)) return cmpCache.get(id);
+  const [familia, item] = id.split('|');
+  const prom = pedir(`/api/ajustar?familia=${encodeURIComponent(familia)}&indice=ninguno${item ? `&item=${encodeURIComponent(item)}` : ''}`)
+    .then(async r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return (await r.json())
+        .filter(p => p.valor !== null && p.valor !== undefined && !Number.isNaN(Number(p.valor)))
+        .map(p => ({ fecha: String(p.fecha).slice(0, 10), valor: Number(p.valor) }))
+        .sort((x, y) => x.fecha.localeCompare(y.fecha));
+    });
+  cmpCache.set(id, prom);
+  prom.catch(() => cmpCache.delete(id));
+  return prom;
+}
+
+function cmpEsMensual(pts) {
+  if (pts.length < 3) return true;
+  const n = Math.min(pts.length - 1, 24);
+  return (new Date(pts.at(-1).fecha) - new Date(pts.at(-1 - n).fecha)) / 864e5 / n > 20;
+}
+
+// Valor del índice de ajuste para la fecha de un punto. Cada precio se divide
+// por el índice DE SU FECHA, no por el de fin de mes: el cemento del 5/12/2023
+// va con el dólar del 5/12, no con el del 29/12 que ya traía la devaluación.
+// Si el índice es diario, el último en o antes de ese día (hasta 7 días). Si
+// es mensual (IPC, CPI), el de ese mes o, si todavía no publicó, el de hasta
+// dos meses antes (el CPI no tiene octubre de 2025).
+function cmpAsOf(a, fecha) {
+  const arr = a.pts;
+  const clave = a.mensual ? fecha.slice(0, 7) : fecha;
+  let lo = 0, hi = arr.length - 1, r = null;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if ((a.mensual ? arr[m].fecha.slice(0, 7) : arr[m].fecha) <= clave) { r = arr[m]; lo = m + 1; } else hi = m - 1;
+  }
+  if (!r) return null;
+  const gap = a.mensual
+    ? (Number(fecha.slice(0, 4)) * 12 + Number(fecha.slice(5, 7))) - (Number(r.fecha.slice(0, 4)) * 12 + Number(r.fecha.slice(5, 7)))
+    : (new Date(fecha) - new Date(r.fecha)) / 864e5;
+  return gap <= (a.mensual ? 2 : 7) ? r : null;
+}
+
+function cmpCorte(ultima, periodo) {
+  if (periodo === 'todo') return '0000';
+  const d = new Date(ultima.length === 7 ? `${ultima}-01T00:00:00` : `${ultima}T00:00:00`);
+  d.setFullYear(d.getFullYear() - parseInt(periodo, 10));
+  return d.toISOString().slice(0, ultima.length);
+}
+
+async function cargarComparar() {
+  const v = VENTANAS.find(x => x.id === 'comparar');
+  const estadoEl = document.getElementById(`estado-${v.id}`);
+  const fraseEl = document.getElementById('cmp-frase');
+  const notaEl = document.getElementById('cmp-nota');
+  const tablaWrap = document.getElementById('cmp-tabla-wrap');
+  const E = cmpEstado;
+  const sinAj = !E.aj.length;
+  if (sinAj && E.modo === 'medida') E.modo = 'evolucion';
+  cmpPintarChips();
+  document.querySelectorAll('#cmp-periodo button').forEach(b => b.classList.toggle('activo', b.dataset.k === E.periodo));
+  document.querySelectorAll('#cmp-modo button').forEach(b => {
+    b.disabled = sinAj && b.dataset.k === 'medida';
+    b.classList.toggle('activo', b.dataset.k === E.modo);
+  });
+  document.querySelectorAll('#ventana-comparar [data-rap]').forEach(b =>
+    b.classList.toggle('activo', CMP_AJUSTES_RAPIDOS[Number(b.dataset.rap)][1].join('~') === E.aj.join('~')));
+  history.replaceState(null, '', `#comparar?${new URLSearchParams({ v: E.ver.join('~'), a: E.aj.join('~'), p: E.periodo, m: E.modo })}`);
+  if (!E.ver.length) {
+    fraseEl.textContent = 'Agregá al menos una serie en «Quiero ver».';
+    estadoEl.textContent = ''; tablaWrap.hidden = true; notaEl.textContent = '';
+    dibujar(v.id, []);
+    return;
+  }
+  estadoEl.classList.remove('error');
+  estadoEl.textContent = 'Cargando…';
+  try {
+    const ver = E.ver.map(cmpSerie), aj = E.aj.map(cmpSerie);
+    const [datosVer, datosAj] = await Promise.all([
+      Promise.all(ver.map(s => cmpTraer(s.id))), Promise.all(aj.map(s => cmpTraer(s.id)))]);
+    if (JSON.stringify([E.ver, E.aj]) !== JSON.stringify([ver.map(s => s.id), aj.map(s => s.id)])) return;   // cambió mientras cargaba
+    const ajK = datosAj.map(d => ({ pts: d, mensual: cmpEsMensual(d) }));
+    const mensual = ajK.some(a => a.mensual);
+    const hoyAj = datosAj.map(d => ({ k: d.at(-1).fecha, v: d.at(-1).valor }));   // el «hoy» de cada ajuste
+    const nombresAj = aj.map(s => s.nombre);
+
+    // Serie por serie: sus puntos, cada uno con el producto de los ajustes.
+    const filas = ver.map((s, i) => {
+      const esTasa = s.tipo !== 'nivel';
+      const pts = [];
+      for (const p of datosVer[i]) {
+        let prod = 1, ok = true;
+        if (!esTasa) for (const a of ajK) { const r = cmpAsOf(a, p.fecha); if (!r || !r.valor) { ok = false; break; } prod *= r.valor; }
+        if (ok) pts.push({ k: p.fecha, v: p.valor, prod });
+      }
+      return { s, esTasa, pts, color: CMP_COLORES[i % CMP_COLORES.length] };
+    });
+    const ultima = filas.flatMap(f => f.pts.map(p => p.k)).sort().at(-1);
+    if (!ultima) throw new Error('sin datos en común con los índices de ajuste');
+    const corte = cmpCorte(ultima, E.periodo);
+    const prodHoy = hoyAj.reduce((x, a) => x * a.v, 1);
+    filas.forEach(f => { f.pts = f.pts.filter(p => p.k >= corte); });
+    const conDatos = filas.filter(f => f.pts.length >= 2);
+    if (!conDatos.length) {
+      fraseEl.textContent = 'No hay datos de estas series en ese período con esos ajustes.';
+      estadoEl.textContent = ''; tablaWrap.hidden = true; dibujar(v.id, []); return;
+    }
+
+    const valorDe = (f, p) => {
+      if (f.esTasa) return p.v;
+      if (E.modo === 'hoy') return p.v * prodHoy / p.prod;
+      if (E.modo === 'medida') return p.v / p.prod;
+      return (p.v / p.prod) / (f.pts[0].v / f.pts[0].prod) * 100;
+    };
+    const series = conDatos.map(f => ({ label: f.s.nombre, puntos: f.pts.map(p => ({ fecha: p.k, valor: valorDe(f, p) })), color: f.color, tasa: f.esTasa }));
+
+    // ── La frase de arriba ──
+    const d0 = _cfecha(conDatos.map(f => f.pts[0].k).sort()[0]), d1 = _cfecha(ultima);
+    const ajTxt = sinAj ? '' : `, ajustado por ${_lista(nombresAj)}`;
+    const verbo = x => (x >= 0 ? 'subió' : 'bajó');
+    const niveles = conDatos.filter(f => !f.esTasa);
+    const real = f => ((f.pts.at(-1).v / f.pts.at(-1).prod) / (f.pts[0].v / f.pts[0].prod) - 1) * 100;
+    let frase;
+    if (E.modo === 'hoy' && niveles.length) {
+      const hoyTxt = sinAj ? '' : ` (${hoyAj.map((a, i) => `${nombresAj[i]} al ${_cfecha(a.k)}`).join('; ')})`;
+      frase = `A valores de hoy${hoyTxt}:<br>` + niveles.map(f => {
+        const p0 = f.pts[0], pN = f.pts.at(-1);
+        const antes = p0.v * prodHoy / p0.prod, ahora = pN.v * prodHoy / pN.prod;
+        return `• <b>${f.s.nombre}</b>: lo que el ${_cfecha(p0.k)} costaba ${_cnum(p0.v)} hoy serían <b>${_cnum(antes)}</b>; `
+          + `el último precio (${_cfecha(pN.k)}) llevado a hoy es ${_cnum(ahora)}, o sea ${_cpctAbs(real(f))} ${real(f) >= 0 ? 'más caro' : 'más barato'}.`;
+      }).join('<br>');
+    } else if (E.modo === 'medida' && niveles.length === 1 && aj.length === 1 && CMP_UNIDAD[niveles[0].s.id] && CMP_UNIDAD[aj[0].id]) {
+      const f = niveles[0], ua = CMP_UNIDAD[f.s.id], ub = CMP_UNIDAD[aj[0].id];
+      const r0 = f.pts[0].v / f.pts[0].prod, r1 = f.pts.at(-1).v / f.pts.at(-1).prod;
+      frase = `Al ${_cfecha(f.pts.at(-1).k)}, <b>1 ${ua[0]}</b> vale <b>${_cnum(r1)} ${ub[1]}</b>. Al ${_cfecha(f.pts[0].k)} valía ${_cnum(r0)}: medida así, ${verbo(r1 - r0)} <b>${_cpctAbs((r1 / r0 - 1) * 100)}</b>.`;
+    } else {
+      frase = `Del ${d0} al ${d1}${ajTxt}: ` + _lista(niveles.map(f => `<b>${f.s.nombre}</b> ${verbo(real(f))} <b>${_cpctAbs(real(f))}</b>`)) + '.';
+      if (niveles.length >= 2) {
+        const orden = [...niveles].sort((a, b) => real(b) - real(a));
+        const g = orden[0], p = orden.at(-1);
+        const dif = ((1 + real(g) / 100) / (1 + real(p) / 100) - 1) * 100;
+        frase += dif < 0.5 ? ' Quedaron prácticamente <b>empatadas</b>.' : ` <b>${g.s.nombre}</b> quedó ${_cpctAbs(dif)} por encima de ${p.s.nombre}.`;
+      }
+    }
+    const tasas = conDatos.filter(f => f.esTasa);
+    if (tasas.length) frase += `<br><span class="nota">${_lista(tasas.map(f => f.s.nombre))} ${tasas.length > 1 ? 'son tasas o puntos' : 'es una tasa o va en puntos'}: no se ajusta y va en su unidad, en el eje de la derecha.</span>`;
+    fraseEl.innerHTML = frase;
+
+    // ── Gráfico ──
+    dibujar(v.id, series);
+    const ch = charts[v.id];
+    if (ch) {
+      ch.data.datasets.forEach((d, i) => {
+        d.borderColor = series[i].color;
+        if (series[i].tasa) { d.yAxisID = 'y2'; d.borderDash = [5, 4]; }
+      });
+      ch.options.scales.y = { ticks: { callback: x => _cnum(x, E.modo === 'evolucion' ? 0 : undefined) },
+        title: { display: true, text: E.modo === 'evolucion' ? 'Base 100 = principio del período' : E.modo === 'hoy' ? (sinAj ? 'Valores nominales' : 'A valores de hoy') : `Dividido por ${_lista(nombresAj)}` } };
+      if (tasas.length) ch.options.scales.y2 = { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '% / puntos' } };
+      ch.update();
+    }
+
+    // ── Tabla ──
+    tablaWrap.hidden = false;
+    document.getElementById('cmp-thead').innerHTML = `<tr><th>Serie</th><th>Desde</th><th>Valor entonces</th><th>Último</th><th>Valor último</th><th>Variación nominal</th>${sinAj ? '' : '<th>Variación ajustada</th>'}<th>Llega hasta</th></tr>`;
+    document.getElementById('cmp-tbody').innerHTML = conDatos.map((f, i) => {
+      const p0 = f.pts[0], pN = f.pts.at(-1);
+      const nom = f.esTasa ? null : (pN.v / p0.v - 1) * 100;
+      const crudo = datosVer[E.ver.indexOf(f.s.id)];
+      return `<tr><td><span class="muestra" style="background:${f.color}"></span>${f.s.nombre}</td>
+        <td>${_cfecha(p0.k)}</td><td>${_cnum(p0.v)}</td><td>${_cfecha(pN.k)}</td><td>${_cnum(pN.v)}</td>
+        ${nom === null ? `<td>${_cnum(pN.v - p0.v, 1)} pts</td>` : celdaPct(nom)}
+        ${sinAj ? '' : (f.esTasa ? '<td>—</td>' : celdaPct(real(f)))}
+        <td>${_cfecha(crudo.at(-1).fecha)}</td></tr>`;
+    }).join('');
+
+    notaEl.textContent = (sinAj
+      ? 'Sin ajuste: los valores van en pesos corrientes. Agregá un índice en «Ajustado por» para corregirlos (dólar, inflación, o varios a la vez).'
+      : `Cada valor se divide por ${_lista(nombresAj)} de esa fecha${aj.length > 1 ? ' (por todos a la vez)' : ''}.`
+        + (E.modo === 'hoy' ? ' «A valores de hoy» lo vuelve a multiplicar por el valor de hoy de esos mismos índices.' : ''))
+      + (mensual ? ' Cada valor va con el índice de su fecha; los índices mensuales, con el de su mes (si todavía no publicó, el anterior).' : '')
+      + (ver.some(s => s.id.startsWith('mat:')) ? ' Materiales: precio de lista de Cerámica Norte.' : '');
+    estadoEl.textContent = `${conDatos.reduce((n, f) => n + f.pts.length, 0).toLocaleString('es-AR')} datos`;
+  } catch (err) {
+    fraseEl.textContent = '';
+    // Un 404 no es que el server esté caído: es una serie que no encontró.
+    estadoEl.textContent = /^HTTP 4/.test(err?.message || '') ? `No se pudo traer una de las series (${err.message}).` : msgFalla(err);
+    estadoEl.classList.add('error');
+  }
+}
+
+// ── NAVEGACIÓN POR GRUPOS ───────────────────────────────────────────────────
+// Juan, 05/12/2026: «quiero que sea muy intuitiva para cualquiera que la
+// mire». Eran 16 pestañas en una fila, en el orden en que se fueron sumando.
+// Ahora: pocas arriba, agrupadas por la pregunta que uno trae, y adentro las
+// subpestañas. Cada grupo dice en una línea qué hay.
+const GRUPOS = [
+  { id: 'g-resumen', nombre: 'Resumen', hijos: ['resumen'],
+    ayuda: 'Todos los índices en una tabla: cuánto variaron en el mes, en el año y en 12 meses.' },
+  { id: 'g-comparar', nombre: 'Comparar', hijos: ['comparar'],
+    ayuda: 'Elegí uno o varios índices, ajustalos por dólar, inflación o lo que quieras, y mirá cuál subió más o cuánto valdrían hoy.' },
+  { id: 'g-dolar', nombre: 'Dólar', hijos: ['dolar', 'dolaroficial'],
+    ayuda: 'Todas las cotizaciones, y aparte el oficial: A3500 del BCRA y billete y divisa del Banco Nación.' },
+  { id: 'g-precios', nombre: 'Inflación', hijos: ['ipc', 'rem'],
+    ayuda: 'El IPC del INDEC y lo que esperan las consultoras (REM del BCRA).' },
+  { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'materiales'],
+    ayuda: 'Índices del costo de la construcción y los precios reales de nuestros proveedores.' },
+  { id: 'g-manoobra', nombre: 'Mano de obra', hijos: ['uocra', 'manoobra', 'salarios', 'ripte'],
+    ayuda: 'Jornales UOCRA, la hora con cargas sociales y los índices de salarios.' },
+  { id: 'g-tasas', nombre: 'Tasas', hijos: ['financiamiento', 'certificados', 'mora'],
+    ayuda: 'Cuánto cuesta la plata: tasas del mercado, descuento de certificados y mora.' },
+  { id: 'g-calculos', nombre: 'Calculadoras', hijos: ['obra', 'redet'],
+    ayuda: 'Cuentas de obra: precio del m², mano de obra de un ítem y redeterminación de precios.' },
+];
+const SUBNOMBRE = {
+  dolar: 'Todos los dólares', dolaroficial: 'Oficial · A3500 y Nación',
+  ipc: 'IPC (INDEC)', rem: 'Lo que se espera (REM)',
+  apymeco: 'Índices (APYMECO)', materiales: 'Precios de proveedores',
+  uocra: 'UOCRA', manoobra: 'Hora con cargas', salarios: 'Salarios INDEC', ripte: 'RIPTE',
+  financiamiento: 'Tasas del mercado', certificados: 'Descuento de certificados', mora: 'Mora',
+  obra: 'Cálculo de obra', redet: 'Redeterminación',
+};
+const ultimoHijo = {};
+const grupoDe = id => GRUPOS.find(g => g.hijos.includes(id));
+
+function pintarSubtabs(id) {
+  const g = grupoDe(id);
+  const bar = document.getElementById('subtabs');
+  bar.innerHTML = (g.hijos.length > 1
+    ? `<div class="subtabs">${g.hijos.map(h => `<button type="button" class="subtab-btn${h === id ? ' active' : ''}" data-id="${h}">${SUBNOMBRE[h] || VENTANAS.find(v => v.id === h).nombre}</button>`).join('')}</div>`
+    : '') + `<p class="grupo-ayuda">${g.ayuda}</p>`;
+}
+
 function activarVentana(id) {
   const v = VENTANAS.find(x => x.id === id);
-  const tope = v.padre || v.id;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.id === tope));
+  const g = grupoDe(id);
+  ultimoHijo[g.id] = id;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.id === g.id));
+  pintarSubtabs(id);
   document.querySelectorAll('.ventana').forEach(x => x.classList.remove('active'));
   document.getElementById(`ventana-${id}`).classList.add('active');
+  if (id !== 'comparar' && location.hash.startsWith('#comparar')) history.replaceState(null, '', location.pathname + location.search);
   cargarVentana(v);
 }
 
@@ -2325,7 +2858,8 @@ async function init() {
   document.getElementById('apu-rendimiento')?.addEventListener('input', calcularApu);
   document.getElementById('horasm2-tbody')?.addEventListener('input', calcularHorasM2);
 
-  cargarVentana(VENTANAS[0]);
+  iniciarComparar();
+  activarVentana(location.hash.startsWith('#comparar') ? 'comparar' : 'resumen');
 }
 
 // Arranque: primero se averigua quién va a contestar. Si es Supabase hace

@@ -23,6 +23,9 @@ const SbIndices = (() => {
     prestamos_personales: ['PRESTAMOS_PERSONALES', 'VALOR'],
     cert_bna_tna_grandes: ['CERT_BNA_TNA_GRANDES', 'VALOR'], cert_bna_tna_mipyme: ['CERT_BNA_TNA_MIPYME', 'VALOR'],
     tim: ['TIM', 'VALOR'],
+    // 05/12/2026, para Comparar: estaban en el server y no acá.
+    uso_justicia: ['USO_JUSTICIA', 'VALOR'], tm20: ['TM20', 'VALOR'],
+    adelantos_grandes: ['ADELANTOS_GRANDES', 'VALOR'], cpi_usa: ['CPI_USA', 'VALOR'],
     riesgo_pais: ['RIESGO_PAIS', 'VALOR'], merval: ['MERVAL', 'VALOR'],
     ripte: ['RIPTE', 'RIPTE'], uocra: ['UOCRA', 'OFICIAL'],
     construccion: ['CONSTRUCCION', 'INDICE_GENERAL'], cac: ['CAC', 'COSTO_CONSTRUCCION'],
@@ -33,6 +36,10 @@ const SbIndices = (() => {
 
   const MULTI = {
     construccion: ['INDICE_GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'PROVISIONES'],
+    // APYMECO vive en la tab APYMECO (la CONSTRUCCION vieja no existe en la
+    // base); `construccion` queda como alias. Y el vial de CAMARCO faltaba.
+    apymeco: ['INDICE_GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'PROVISIONES'],
+    camarco_vial: ['SIN_GF', 'CON_GF'],
     cac: ['COSTO_CONSTRUCCION', 'MATERIALES', 'MANO_DE_OBRA'],
     uocra: ['OFICIAL_ESPECIALIZADO', 'OFICIAL', 'MEDIO_OFICIAL', 'AYUDANTE', 'SERENO'],
     salarios: ['PRIVADO_REGISTRADO', 'PUBLICO', 'TOTAL_REGISTRADO', 'NO_REGISTRADO', 'INDICE_TOTAL'],
@@ -49,7 +56,7 @@ const SbIndices = (() => {
               'AVALADO_CORTO_DL', 'GARANTIZADO_CORTO_DL', 'NO_GARANTIZADO_CORTO_DL'],
   };
   const MULTI_TAB = {
-    construccion: 'CONSTRUCCION', cac: 'CAC', uocra: 'UOCRA', salarios: 'SALARIOS',
+    construccion: 'APYMECO', apymeco: 'APYMECO', camarco_vial: 'CAMARCO_VIAL', cac: 'CAC', uocra: 'UOCRA', salarios: 'SALARIOS',
     icc_caba: 'ICC_CABA', icc_buenos_aires: 'ICC_BUENOS_AIRES', icc_cordoba: 'ICC_CORDOBA',
     icc_santa_fe: 'ICC_SANTA_FE', caucion: 'CAUCION', bna_tasas: 'BNA_TASAS',
     cheques: 'CHEQUES', pagares: 'PAGARES',
@@ -77,7 +84,7 @@ const SbIndices = (() => {
   const SIMPLES = new Set(['CER', 'UVA', 'UVI', 'ICL', 'INFLACION_INDEC', 'BADLAR', 'TAMAR',
     'BAIBAR', 'DEPOSITOS_30D', 'ADELANTOS_CTA_CTE', 'PRESTAMOS_PERSONALES', 'TIM',
     'RIESGO_PAIS', 'MERVAL', 'CERT_BNA_TNA_GRANDES', 'CERT_BNA_TNA_MIPYME',
-    'USO_JUSTICIA', 'TM20', 'ADELANTOS_GRANDES']);
+    'USO_JUSTICIA', 'TM20', 'ADELANTOS_GRANDES', 'CPI_USA']);
 
   const RESUMEN_SERIES = [
     ['UOCRA Oficial', 'uocra'], ['RIPTE', 'ripte'], ['Dólar oficial', 'dolar:dolar_oficial'],

@@ -36,6 +36,38 @@ dólar oficial.**
 - Un dato raro de la fuente: el 16/04/2012 la divisa trae la compra (4,394) por
   encima de la venta (4,354). Quedó como viene.
 
+## 1 bis. Comparar y la navegación nueva (hecho el 05/12/2026)
+
+Juan: *«que sea muy intuitiva para cualquiera que la mire, y la posibilidad de
+cruzar cualquier índice con cualquier otro»*; después, *«dividir por más
+índices, por ejemplo por dólar y por inflación de USA»*, *«a valores de hoy»*
+y *«ajustar más de una cosa, cemento y sueldos, ambos corregidos por los
+mismos índices»*.
+
+- **Arriba, 8 grupos** (Resumen, Comparar, Dólar, Inflación, Construcción, Mano
+  de obra, Tasas, Calculadoras) con sus subpestañas y una línea que dice qué
+  hay en cada uno. En el celular, la fila se desliza.
+- **Comparar**: «Quiero ver» admite hasta 6 series y «Ajustado por» hasta 6
+  índices a la vez, con buscador que filtra al escribir. Hay atajos (sin
+  ajuste, dólar, dólar + inflación de EE.UU., IPC) y ejemplos de un clic.
+  - Evolución: base 100 al principio del período, ya ajustada.
+  - A valores de hoy: `P(t) · Π D(hoy)/D(t)`. Por ejemplo, cuánto valdría hoy,
+    al dólar de hoy, lo que costaba hace dos años.
+  - Medida en el ajuste: `P(t) / Π D(t)`. Por ejemplo, el cemento en dólares
+    o la hora de oficial en bolsas de cemento.
+  - Arriba, una frase dice quién subió cuánto. Abajo, una tabla con la
+    variación nominal y la ajustada, y hasta cuándo llega cada serie. El link
+    (`#comparar?v=…&a=…`) guarda la comparación armada.
+  - Cada precio se divide por el índice de **su** fecha (no el de fin de mes);
+    los índices mensuales, por el de su mes. Las tasas no se ajustan: van en
+    su unidad, en el eje derecho.
+- **Inflación de EE.UU.** (`CPI_USA`, BLS serie CUUR0000SA0, 369 meses desde
+  1996, sin octubre de 2025 por el cierre del gobierno de EE.UU.). Se carga
+  con `refrescar_cpi_usa`, que está en `FUENTES_MANUALES`.
+- Se corrigió de paso: las subseries de APYMECO pedían `construccion:`, que el
+  server no resolvía (la pestaña daba vacío), y la página publicada no tenía
+  APYMECO ni el índice vial.
+
 ## 2. Todo lo que hay en la base
 
 | Grupo | Series (columnas) | Desde → hasta | ¿Se ve? |
