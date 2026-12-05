@@ -180,19 +180,32 @@ const SbIndices = (() => {
     ladrillo: ['23', 'LADRILLO HUECO DE 1º 18X18X25-5'],
   };
 
+  // Espejo de server.py:MATERIALES_COD_PROV + vinculos_precios: cada ítem se
+  // busca por CÓDIGO del proveedor (el nombre cambia de una lista a otra), y
+  // entran todos los códigos vinculados al mismo insumo nuestro: el normal y la
+  // OFERTA son el mismo producto, por fecha queda el último cargado (Juan,
+  // 05/12/2026). Sin ceros adelante. Si se suma un vínculo, se suma acá.
+  const MATERIALES_CODIGOS = {
+    '23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25': ['50502100010006', '50502100010005'],
+    '23|HIERRO Aº TORS.Ø 10-BR X 12MT.': ['50510401010004'],
+    '23|LADRILLO HUECO DE 1º 18X18X25-5': ['50504401010003'],
+  };
+  const normCod = c => String(c || '').trim().toUpperCase().replace(/^0+/, '');
+
   function leerCotizaciones(idProveedor) {
     return conCache('cot:' + idProveedor, async () => {
       const filas = await SibraSB.selectAll(
-        `cotizaciones?select=descripcion,fecha,precio&id_proveedor=eq.${encodeURIComponent(idProveedor)}` +
-        `&fecha=neq.&precio=neq.&order=fecha.asc`);
+        `cotizaciones?select=id,descripcion,cod_prov,fecha,precio&id_proveedor=eq.${encodeURIComponent(idProveedor)}` +
+        `&fecha=neq.&precio=neq.&order=fecha.asc,id.asc`);
       const out = [];
       for (const f of filas) {
         // Las columnas son `text` (la tabla viene de una planilla): un precio
         // que no es número se descarta, no se toma como cero.
         const precio = Number(String(f.precio).replace(',', '.'));
         if (!Number.isFinite(precio)) continue;
-        out.push({ ID_PROVEEDOR: idProveedor, DESCRIPCION: f.descripcion,
-                   FECHA: String(f.fecha).slice(0, 10), PRECIO: precio });
+        out.push({ ID_PROVEEDOR: idProveedor, DESCRIPCION: f.descripcion, COD_PROV: f.cod_prov || '',
+                   FECHA: String(f.fecha).slice(0, 10), PRECIO: precio,
+                   ORDEN: Number(String(f.id || '').replace(/\D/g, '')) || 0 });
       }
       return out;
     });
@@ -218,7 +231,16 @@ const SbIndices = (() => {
 
   async function cotizacionesMaterial(idProveedor, descripcion) {
     const filas = await leerCotizaciones(idProveedor);
-    return descripcion ? filas.filter(r => r.DESCRIPCION === descripcion) : filas;
+    if (!descripcion) return filas;
+    const cods = MATERIALES_CODIGOS[idProveedor + '|' + descripcion];
+    if (!cods) return filas.filter(r => r.DESCRIPCION === descripcion);
+    const porFecha = new Map();
+    for (const r of filas) {
+      if (!cods.includes(normCod(r.COD_PROV))) continue;
+      const ya = porFecha.get(r.FECHA);
+      if (!ya || r.ORDEN >= ya.ORDEN) porFecha.set(r.FECHA, r);
+    }
+    return [...porFecha.keys()].sort().map(f => porFecha.get(f));
   }
 
   function leerRem(tipo) {
@@ -798,7 +820,7 @@ const SbIndices = (() => {
       }
       const curados = MATERIALES_CURADOS[idProv];
       return ok(curados
-        ? curados.map(d => ({ descripcion: d, cotizaciones: conteo.get(d) || 0 }))
+        ? await Promise.all(curados.map(async d => ({ descripcion: d, cotizaciones: (await cotizacionesMaterial(idProv, d)).length })))
         : [...conteo.keys()].sort().map(d => ({ descripcion: d, cotizaciones: conteo.get(d) })));
     }
 

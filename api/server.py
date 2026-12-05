@@ -602,7 +602,7 @@ def get_financiamiento():
 # cada proveedor.
 MATERIALES_CURADOS = {
     "23": [  # Cerámica Norte
-        "CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25",   # Loma Negra común (la OFERTA es ...0005)
+        "CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25",   # Loma Negra: común (…0006) y OFERTA (…0005), por vínculo
         "HIERRO Aº TORS.Ø 10-BR X 12MT.",
         "LADRILLO HUECO DE 1º 18X18X25-5",
     ],
@@ -647,8 +647,16 @@ MATERIALES_CURADOS = {
 # nombre»). El proveedor cambia la descripcion de una lista a otra: Ceramica
 # Norte paso de «(LOMA NEGRA)-25» a «(LOMA NEGRA) - 25» y el hierro sumo
 # «- 7.40 KG»; buscando el texto, cemento, hierro y ladrillo se quedaban en
-# septiembre. El codigo distingue lo que el nombre no: la OFERTA del Loma Negra
-# es 050502100010005 y el comun 050502100010006 (el comun es el que va).
+# septiembre.
+#
+# ⚠ EL NORMAL Y LA OFERTA SON EL MISMO PRODUCTO (Juan, 05/12/2026: «habiamos
+# hecho algo en vinculacion de precio para que agarre indistintamente precio
+# normal y oferta»; «que sea valido para todos los modulos que usan precio»).
+# Desde el 15/10 Ceramica Norte manda solo el Loma Negra OFERTA
+# (050502100010005) y el comun (…0006) quedo en el 01/10. Aca va UN codigo por
+# item y `_cotizaciones_material` suma los del mismo proveedor vinculados al
+# mismo insumo en `vinculos_precios` (VIN-00204: «gana el precio mas nuevo del
+# proveedor»), como el APU de Obra. Antes decia «el comun es el que va».
 # El codigo se compara sin ceros adelante (una carga manual lo guardo como
 # 50502100010006).
 #
@@ -701,7 +709,17 @@ def _cotizaciones_material(id_proveedor: str, descripcion: str | None = None) ->
     if descripcion:
         cod = _cod_prov_norm(MATERIALES_COD_PROV.get((id_proveedor, descripcion)))
         if cod:
-            filas = [r for r in filas if _cod_prov_norm(r.get("COD_PROV")) == cod]
+            # El normal y la oferta son el mismo producto (ver MATERIALES_COD_PROV):
+            # entran todos los códigos vinculados y, por fecha, queda UN precio, el
+            # último cargado.
+            codigos = db.codigos_vinculados(id_proveedor, cod)
+            filas = [r for r in filas if _cod_prov_norm(r.get("COD_PROV")) in codigos]
+            por_fecha = {}
+            for r in filas:
+                ya = por_fecha.get(r["FECHA"])
+                if ya is None or r.get("ORDEN", 0) >= ya.get("ORDEN", 0):
+                    por_fecha[r["FECHA"]] = r
+            filas = [por_fecha[f] for f in sorted(por_fecha)]
         else:
             filas = [r for r in filas if r.get("DESCRIPCION") == descripcion]
     return filas

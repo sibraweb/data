@@ -830,9 +830,9 @@ def leer_cotizaciones(id_proveedor: str) -> list[dict]:
     with _conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT descripcion, cod_prov, fecha, precio FROM cotizaciones "
+                "SELECT id, descripcion, cod_prov, fecha, precio FROM cotizaciones "
                 "WHERE id_proveedor = %s AND fecha <> '' AND precio <> '' "
-                "ORDER BY fecha",
+                "ORDER BY fecha, id",
                 (id_proveedor,),
             )
             rows = cur.fetchall()
@@ -844,9 +844,45 @@ def leer_cotizaciones(id_proveedor: str) -> list[dict]:
             continue
         resultado.append({"ID_PROVEEDOR": id_proveedor, "DESCRIPCION": r["descripcion"],
                           "COD_PROV": (r["cod_prov"] or "").strip(),
-                          "FECHA": str(r["fecha"])[:10], "PRECIO": precio})
+                          "FECHA": str(r["fecha"])[:10], "PRECIO": precio,
+                          # a igual fecha gana el último cargado (COT-00681 -> 681)
+                          "ORDEN": int("".join(ch for ch in str(r["id"] or "") if ch.isdigit()) or 0)})
     _cache_set(key, resultado)
     return resultado
+
+
+def codigos_vinculados(id_proveedor: str, cod_prov: str) -> set[str]:
+    """Los códigos del MISMO proveedor que valen lo mismo que `cod_prov`: los
+    vinculados en `vinculos_precios` (activos) al mismo insumo nuestro y con el
+    mismo coeficiente. Así el producto normal y la OFERTA son uno solo
+    (VIN-00204: «Oferta: respaldo del producto normal (gana el precio más nuevo
+    del proveedor)»), igual que en el APU de Obra. Sin ceros adelante.
+    Siempre incluye `cod_prov`."""
+    def norm(c):
+        return str(c or "").strip().upper().lstrip("0")
+    base = norm(cod_prov)
+    key = f"vinculados:{id_proveedor}:{base}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    with _conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT cod_prov, trim(cod_sibra) cod_sibra, coalesce(nullif(trim(coef), ''), '1') coef "
+                        "FROM vinculos_precios WHERE trim(coalesce(id_proveedor, '')) = %s "
+                        "AND coalesce(trim(activo), '1') = '1' AND coalesce(trim(cod_sibra), '') <> ''",
+                        (str(id_proveedor),))
+            vins = cur.fetchall()
+
+    def coef(v):
+        try:
+            return float(str(v).replace(",", "."))
+        except ValueError:
+            return 1.0
+    mios = {(v["cod_sibra"], coef(v["coef"])) for v in vins if norm(v["cod_prov"]) == base}
+    out = {base} | {norm(v["cod_prov"]) for v in vins
+                    if any(v["cod_sibra"] == s and abs(coef(v["coef"]) - c) < 1e-9 for s, c in mios)}
+    _cache_set(key, out)
+    return out
 
 
 def proveedores_con_cotizaciones() -> dict:
