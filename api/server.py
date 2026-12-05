@@ -54,7 +54,7 @@ from rem_estimaciones import construir_curva_mensual, resumen_por_anio
 from rem_historial import CANTIDAD as REM_HISTORIAL_N, armar_publicacion, fechas_publicaciones
 from resumen import resumen_serie
 from resumen import variacion as calcular_variacion
-from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, camarco, cauciones,
+from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, cauciones,
                       dolares, icc, indec_obra_publica, investing, mav, ripte,
                       salarios, smvm, tim, uocra, yahoo)
 
@@ -157,6 +157,15 @@ DOLAR_COLUMNAS = {
     "dolar_mayorista_compra": "MAYORISTA_COMPRA",
     "dolar_cripto_compra": "CRIPTO_COMPRA",
     "dolar_tarjeta_compra": "TARJETA_COMPRA",
+    # Dólar oficial (Juan, 05/12/2026): el A3500 del BCRA y el billete y la
+    # divisa del Banco Nación. Ver scrapers/bna_cotizaciones.py: «oficial» de
+    # arriba es un promedio de bancos y NO es el Nación; «mayorista» de arriba
+    # NO es el A3500. El A3500 es un solo valor (referencia), sin puntas.
+    "dolar_a3500": "A3500",
+    "dolar_bna_billete": "BNA_BILLETE_VENTA",
+    "dolar_bna_divisa": "BNA_DIVISA_VENTA",
+    "dolar_bna_billete_compra": "BNA_BILLETE_COMPRA",
+    "dolar_bna_divisa_compra": "BNA_DIVISA_COMPRA",
 }
 
 # Cauciones en pesos (BYMA, tasa TNA %) — curva completa en vivo la sigue
@@ -240,6 +249,9 @@ RESUMEN_SERIES = [
     ("Dólar oficial", "dolar:dolar_oficial"),
     ("Dólar blue", "dolar:dolar_blue"),
     ("Dólar MEP", "dolar:dolar_mep"),
+    ("Dólar A3500 (BCRA)", "dolar:dolar_a3500"),
+    ("Dólar BNA divisa", "dolar:dolar_bna_divisa"),
+    ("Dólar BNA billete", "dolar:dolar_bna_billete"),
     ("CER", "cer"),
     ("UVA", "uva"),
     ("UVI", "uvi"),
@@ -1533,6 +1545,41 @@ def refrescar_dolar():
     print(f"[scheduler] DOLAR +{n} filas")
 
 
+DOLAR_OFICIAL_HEADERS = ["A3500", "BNA_BILLETE_COMPRA", "BNA_BILLETE_VENTA",
+                         "BNA_DIVISA_COMPRA", "BNA_DIVISA_VENTA"]
+
+
+def refrescar_dolar_oficial(desde: dt.date | None = None):
+    """A3500 (BCRA) y dólar billete y divisa del Banco Nación, a la hoja DOLAR.
+
+    ⚠ SE PIDEN LOS ÚLTIMOS 15 DÍAS, NO SOLO HOY. Las dos fuentes dan el
+    CIERRE del día, y la escritura es append-only (ON CONFLICT DO NOTHING):
+    pedir una ventana hace que un día en que el job no corrió se recupere solo
+    al siguiente. Y corre a la tarde (ver el scheduler) para no guardar una
+    cotización de media mañana que después ya no se corrige.
+
+    El histórico completo (2002/2003 en adelante) lo carga una sola vez
+    `api/cargar_dolar_oficial_historico.py`, que llama a esta misma función.
+    """
+    desde = desde or (dt.date.today() - dt.timedelta(days=15))
+    filas: dict[str, dict] = {}
+    for x in bcra.fetch_a3500(desde.isoformat()):
+        filas.setdefault(x["fecha"], {"FECHA": x["fecha"]})["A3500"] = x["valor"]
+    errores = []
+    try:
+        _, bna = bna_cotizaciones.filas_anchas(desde)
+        for f in bna:
+            filas.setdefault(f["FECHA"], {"FECHA": f["FECHA"]}).update(f)
+    except Exception as exc:  # el A3500 se guarda igual
+        errores.append(f"BNA: {exc}")
+    n = _guardar_ancha(DOLAR_TAB, DOLAR_OFICIAL_HEADERS, [filas[k] for k in sorted(filas)])
+    print(f"[scheduler] DOLAR oficial (A3500 + BNA) +{n} valores desde {desde}"
+          + (f" · {'; '.join(errores)}" if errores else ""))
+    if errores:
+        raise RuntimeError("; ".join(errores))
+    return n
+
+
 def refrescar_caucion():
     # Un solo fetch a BYMA alimenta las dos tablas: el histórico de 4 plazos
     # de referencia (series_valores/CAUCION) y la foto completa en vivo
@@ -1815,6 +1862,7 @@ FUENTES_MANUALES = {
     "bcra_diarias": refrescar_bcra_diarias,
     "bcra_mensuales": refrescar_bcra_mensuales,
     "dolar": refrescar_dolar,
+    "dolar_oficial": refrescar_dolar_oficial,
     "caucion": refrescar_caucion,
     "mav": refrescar_mav,
     "ripte": refrescar_ripte,
@@ -1861,6 +1909,7 @@ _SERIE_DE_FUENTE = {
     "ripte": ("RIPTE", "RIPTE"), "icc": ("ICC_CABA", "GENERAL"),
     "salarios": ("SALARIOS", "INDICE_TOTAL"), "apymeco": ("APYMECO", "INDICE_GENERAL"),
     "dolar": ("DOLAR", "OFICIAL_VENTA"), "caucion": ("CAUCION", "TASA_1D"),
+    "dolar_oficial": ("DOLAR", "A3500"),
     "mav": ("CHEQUES", "NO_GARANTIZADO_CORTO"), "riesgo_pais": ("RIESGO_PAIS", "_"),
     "merval": ("MERVAL", "_"), "tim": ("TIM", "_"),
     "bna_tasas": ("BNA_TASAS", "DESCUBIERTO_NO_SOLICITADO"),
@@ -1910,6 +1959,9 @@ def iniciar_scheduler():
     # Diario — mercado, cambia de verdad día a día
     sched.add_job(refrescar_bcra_diarias, "interval", hours=6)
     sched.add_job(refrescar_dolar, "interval", hours=4)
+    # A3500 y Nación publican el cierre a la tarde: 17:30, y de nuevo a las
+    # 20:30 por si el BCRA se atrasa (pide 15 días, no duplica nada).
+    sched.add_job(refrescar_dolar_oficial, "cron", day_of_week="mon-fri", hour="17,20", minute=30)
     sched.add_job(refrescar_caucion, "interval", hours=4)
     sched.add_job(refrescar_mav, "interval", hours=4)
     sched.add_job(refrescar_riesgo_pais, "cron", hour=9)

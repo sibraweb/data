@@ -50,6 +50,13 @@ ID_ADELANTOS_CTA_CTE = 13
 ID_PRESTAMOS_PERSONALES = 14
 ID_TAMAR = 44
 
+# A3500: tipo de cambio mayorista de REFERENCIA (Comunicación A 3500), desde
+# 2002-03-04. Es el que nombra CAMARCO en sus criterios de precio («Dólar de
+# Referencia BCRA A3500») y el de los contratos en dólares. ⚠ NO es la columna
+# MAYORISTA de la hoja DOLAR: esa viene de dolarapi/argentinadatos y se le
+# despega (de 2020 a 2026 hay días con 448 $ de diferencia). Juan, 05/12/2026.
+ID_A3500 = 5
+
 # ── Las tres que hacen falta para calcular MORA (Juan, 2026-09-10) ──────────
 # Pedidas al armar la pestana de mora en el pago de certificados. Las tres
 # existen en el catalogo del BCRA (1000 series) y ninguna estaba.
@@ -160,6 +167,10 @@ def fetch_tm20(desde: str | None = None, hasta: str | None = None) -> list[dict]
 
 def fetch_adelantos_grandes(desde: str | None = None, hasta: str | None = None) -> list[dict]:
     return fetch_serie(ID_ADELANTOS_GRANDES, desde, hasta)
+
+
+def fetch_a3500(desde: str | None = None, hasta: str | None = None) -> list[dict]:
+    return fetch_serie(ID_A3500, desde, hasta)
 
 
 def fetch_tamar(desde: str | None = None, hasta: str | None = None) -> list[dict]:

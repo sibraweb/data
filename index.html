@@ -30,6 +30,14 @@
     font-size: 14px; font-weight: 600; color: var(--gray-700); border-bottom: 3px solid transparent;
   }
   .tab-btn.active { color: var(--red); border-bottom-color: var(--red); }
+  /* Subpestañas (Dólar → Todos / Oficial), 05/12/2026 */
+  .subtabs { display: inline-flex; border: 1px solid var(--gray-300); border-radius: 6px; overflow: hidden; margin-bottom: 12px; background: var(--white); }
+  .subtab-btn { border: 0; border-right: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .subtab-btn:last-child { border-right: 0; }
+  .subtab-btn.active { background: var(--ink); color: var(--white); }
+  .chks { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 560px; }
+  .chk-serie { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-transform: none !important; letter-spacing: 0 !important; color: var(--ink) !important; cursor: pointer; }
+  .muestra { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 
   main { padding: 24px; max-width: 1200px; margin: 0 auto; }
   .ventana { display: none; }
@@ -226,6 +234,9 @@ const INDICES_AJUSTE = [
   { value: 'dolar_mep', label: '÷ Dólar MEP' },
   { value: 'dolar_ccl', label: '÷ Dólar CCL' },
   { value: 'dolar_mayorista', label: '÷ Dólar mayorista' },
+  { value: 'dolar_a3500', label: '÷ Dólar A3500 (BCRA)' },
+  { value: 'dolar_bna_divisa', label: '÷ Dólar BNA divisa' },
+  { value: 'dolar_bna_billete', label: '÷ Dólar BNA billete' },
   { value: 'hierro', label: '÷ Hierro (barra Ø10mm, Cerámica Norte)' },
   { value: 'cemento', label: '÷ Cemento (bolsa 25kg Loma Negra, Cerámica Norte)' },
   { value: 'ladrillo', label: '÷ Ladrillo hueco 18x18x25 (Cerámica Norte)' },
@@ -316,6 +327,9 @@ const VENTANAS = [
   { id: 'uocra', nombre: 'UOCRA', familia: 'uocra', nombreSerie: 'UOCRA · Oficial', proyectable: true, esUocra: true },
   { id: 'ripte', nombre: 'RIPTE', familia: 'ripte', nombreSerie: 'RIPTE', proyectable: true },
   { id: 'dolar', nombre: 'Dólar', familia: 'dolar', esDolar: true },
+  // Subpestaña de Dólar (padre): no tiene botón arriba, se entra desde la
+  // botonera de adentro. Juan, 05/12/2026.
+  { id: 'dolaroficial', nombre: 'Dólar oficial', esDolarOficial: true, padre: 'dolar' },
   { id: 'ipc', nombre: 'IPC (INDEC)', familia: 'ipc_nivel', nombreSerie: 'IPC (INDEC) · índice nivel' },
   { id: 'materiales', nombre: 'Materiales', esMateriales: true },
   { id: 'apymeco', nombre: 'APYMECO', familia: 'apymeco', proyectable: true, esApymeco: true },
@@ -410,11 +424,12 @@ function crearSelect(id, opciones, labelKey, valueKey) {
 }
 
 function render() {
-  tabsEl.innerHTML = VENTANAS.map((v, i) =>
+  tabsEl.innerHTML = VENTANAS.filter(v => !v.padre).map((v, i) =>
     `<button class="tab-btn${i === 0 ? ' active' : ''}" data-id="${v.id}">${v.nombre}</button>`
   ).join('');
 
   ventanasEl.innerHTML = VENTANAS.map((v, i) => {
+    if (v.esDolarOficial) return htmlDolarOficial(v);
     if (v.esRedet) {
       return `
         <section class="ventana${i === 0 ? ' active' : ''}" id="ventana-${v.id}">
@@ -702,6 +717,7 @@ function render() {
 
     return `
       <section class="ventana${i === 0 ? ' active' : ''}" id="ventana-${v.id}">
+        ${v.esDolar ? subtabsDolar('dolar') : ''}
         <div class="controles">
           ${v.esCertificados ? '' : `
           <div class="campo">
@@ -883,14 +899,12 @@ function render() {
       </section>`;
   }).join('');
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.ventana').forEach(v => v.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(`ventana-${btn.dataset.id}`).classList.add('active');
-      cargarVentana(VENTANAS.find(v => v.id === btn.dataset.id));
-    });
+  document.querySelectorAll('.tab-btn, .subtab-btn').forEach(btn => {
+    btn.addEventListener('click', () => activarVentana(btn.dataset.id));
+  });
+  // Dólar oficial: cualquier control redibuja (los datos ya están en memoria).
+  document.querySelectorAll('#ventana-dolaroficial select:not([id^="sel-rango-"]), #ventana-dolaroficial input[type=checkbox]').forEach(el => {
+    el.addEventListener('change', () => cargarVentana(VENTANAS.find(v => v.id === 'dolaroficial')));
   });
 
   document.querySelectorAll('input[id^="chk-proy-"]').forEach(chk => {
@@ -1731,6 +1745,8 @@ async function cargarVentana(v) {
   estadoEl.classList.remove('error');
   const rango = document.getElementById(`sel-rango-${v.id}`)?.value || 'todo';
 
+  if (v.esDolarOficial) return cargarDolarOficial(v);
+
   if (v.esResumen) {
     try {
       const ajusteVigente = resumenAjuste;
@@ -2068,6 +2084,165 @@ async function pintarValoresVigentesUocra() {
 }
 
 function selProv() { return document.getElementById('sel-prov-materiales'); }
+
+// ── DÓLAR OFICIAL (subpestaña de Dólar) ─────────────────────────────────────
+// Juan, 05/12/2026: «una subpestaña en índices que sea dólar oficial, ponemos
+// el A3500 y los dólares del Nación, un histórico que se pueda comparar la
+// evolución».
+//
+// ⚠ «Oficial» de la subpestaña de al lado NO es el Nación: es un promedio de
+// bancos (dolarapi/argentinadatos). Y «mayorista» NO es el A3500. Por eso acá
+// se pueden prender las dos para compararlas, apagadas de entrada.
+const DOLAR_OF_SERIES = [
+  { key: 'a3500', label: 'A3500 (BCRA, referencia)', col: () => 'A3500', color: '#1F6FEB', on: true },
+  { key: 'divisa', label: 'BNA divisa', col: p => `BNA_DIVISA_${p}`, color: '#B08800', on: true },
+  { key: 'billete', label: 'BNA billete', col: p => `BNA_BILLETE_${p}`, color: '#5A6060', on: true },
+  { key: 'oficial', label: 'Oficial promedio bancos (dolarapi)', col: p => `OFICIAL_${p}`, color: '#E10600', on: false, punteada: true },
+  { key: 'mayorista', label: 'Mayorista (dolarapi)', col: p => `MAYORISTA_${p}`, color: '#9CA3AF', on: false, punteada: true },
+];
+let dolarOficialFilas = null;   // la hoja DOLAR entera, se pide una vez
+
+function subtabsDolar(activo) {
+  const b = (id, txt) => `<button type="button" class="subtab-btn${activo === id ? ' active' : ''}" data-id="${id}">${txt}</button>`;
+  return `<div class="subtabs">${b('dolar', 'Todos los dólares')}${b('dolaroficial', 'Dólar oficial · A3500 y Nación')}</div>`;
+}
+
+function htmlDolarOficial(v) {
+  const checks = DOLAR_OF_SERIES.map(s => `
+    <label class="chk-serie"><input type="checkbox" id="dof-${s.key}" ${s.on ? 'checked' : ''}>
+      <span class="muestra" style="background:${s.color}"></span>${s.label}</label>`).join('');
+  return `
+    <section class="ventana" id="ventana-${v.id}">
+      ${subtabsDolar('dolaroficial')}
+      <p class="nota" style="margin-top:0"><strong>A3500</strong>: la referencia del BCRA, un solo valor por día; la usan CAMARCO y los contratos en dólares.
+        <strong>BNA divisa</strong>: la transferencia (importar un equipo, pagar afuera).
+        <strong>BNA billete</strong>: el efectivo en ventanilla.
+        Todos son el cierre del día. Fuente: BCRA (variable 5) y Banco Nación (cotizaciones históricas).</p>
+      <div class="controles">
+        <div class="campo"><label>Rango</label>${crearSelect(`sel-rango-${v.id}`, RANGOS, 'label', 'value')}</div>
+        <div class="campo"><label>Mostrar</label>
+          <select id="dof-modo">
+            <option value="valor">Pesos por dólar</option>
+            <option value="base100">Evolución · base 100 al inicio del rango</option>
+            <option value="brecha">Brecha contra el A3500 (%)</option>
+          </select></div>
+        <div class="campo"><label>Punta del Nación</label>
+          <select id="dof-punta">
+            <option value="VENTA">Vendedor (comprar dólares)</option>
+            <option value="COMPRA">Comprador (valuar dólares que se tienen)</option>
+          </select></div>
+        <div class="campo"><label>Series</label><div class="chks">${checks}</div></div>
+      </div>
+      <div class="estado" id="estado-${v.id}"></div>
+      <div class="chart-box"><canvas id="chart-${v.id}"></canvas></div>
+      <div class="tabla-wrap">
+        <table class="tabla-resumen">
+          <thead><tr><th>Serie</th><th>Último</th><th>Fecha</th><th>1 mes</th><th>En el año</th><th>12 meses</th><th>Brecha vs A3500</th></tr></thead>
+          <tbody id="dof-tbody"></tbody>
+        </table>
+      </div>
+      <p class="nota">Variaciones sobre el último dato publicado en o antes de cada fecha. El A3500 no tiene punta: es el mismo valor en las dos.</p>
+    </section>`;
+}
+
+// Último valor en o antes de `fecha` (puntos ordenados por fecha).
+function valorAl(puntos, fecha) {
+  let lo = 0, hi = puntos.length - 1, r = null;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (puntos[m].fecha <= fecha) { r = puntos[m]; lo = m + 1; } else hi = m - 1;
+  }
+  return r;
+}
+
+function varPct(puntos, desde) {
+  if (!puntos.length) return null;
+  const u = puntos[puntos.length - 1], d = valorAl(puntos, desde);
+  return d && d.valor ? (u.valor / d.valor - 1) * 100 : null;
+}
+
+async function cargarDolarOficial(v) {
+  const estadoEl = document.getElementById(`estado-${v.id}`);
+  try {
+    if (!dolarOficialFilas) {
+      const r = await pedir(`/api/series/dolar`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      dolarOficialFilas = (await r.json()).sort((a, b) => String(a.FECHA).localeCompare(String(b.FECHA)));
+    }
+    const punta = document.getElementById('dof-punta').value;
+    const modo = document.getElementById('dof-modo').value;
+    const rango = document.getElementById(`sel-rango-${v.id}`).value;
+    const serieDe = s => {
+      const col = s.col(punta);
+      return dolarOficialFilas
+        .filter(f => f[col] !== null && f[col] !== undefined && f[col] !== '')
+        .map(f => ({ fecha: String(f.FECHA).slice(0, 10), valor: Number(f[col]) }));
+    };
+    const todas = DOLAR_OF_SERIES.map(s => ({ ...s, puntos: serieDe(s) }));
+    const a3500 = todas[0].puntos;
+    const activas = todas.filter(s => document.getElementById(`dof-${s.key}`).checked && s.puntos.length);
+    if (!activas.length) { estadoEl.textContent = 'Elegí al menos una serie.'; dibujar(v.id, []); return; }
+
+    // El rango se corta sobre la fecha más nueva de todas, igual para todas.
+    const ultima = activas.map(s => s.puntos[s.puntos.length - 1].fecha).sort().pop();
+    const corte = rango === 'todo' ? '0000-01-01'
+      : filtrarPorRango(a3500.length ? a3500 : activas[0].puntos, rango)[0]?.fecha || '0000-01-01';
+
+    const series = [];
+    for (const s of activas) {
+      let pts = s.puntos.filter(p => p.fecha >= corte);
+      if (modo === 'base100' && pts.length) {
+        const b = pts[0].valor;
+        pts = pts.map(p => ({ fecha: p.fecha, valor: p.valor / b * 100 }));
+      } else if (modo === 'brecha') {
+        if (s.key === 'a3500') continue;
+        pts = pts.map(p => { const a = valorAl(a3500, p.fecha); return a && a.fecha === p.fecha ? { fecha: p.fecha, valor: (p.valor / a.valor - 1) * 100 } : null; })
+          .filter(Boolean);
+      }
+      series.push({ label: s.label, puntos: pts, color: s.color, punteada: s.punteada });
+    }
+    dibujar(v.id, series);
+    // colores fijos por serie (dibujar usa la paleta general por orden)
+    const ch = charts[v.id];
+    if (ch) {
+      ch.data.datasets.forEach((d, i) => { d.borderColor = series[i].color; if (series[i].punteada) d.borderDash = [5, 4]; });
+      ch.options.scales.y = { ticks: { callback: x => modo === 'valor' ? x.toLocaleString('es-AR') : (modo === 'brecha' ? `${x.toFixed(1)} %` : x.toFixed(0)) } };
+      ch.update();
+    }
+
+    // Tabla: siempre en pesos, con la punta elegida.
+    const ult = todas.map(s => s.puntos.length ? s.puntos[s.puntos.length - 1] : null);
+    const hoy = new Date(ultima + 'T00:00:00');
+    const iso = d => d.toISOString().slice(0, 10);
+    const hace1m = new Date(hoy); hace1m.setMonth(hace1m.getMonth() - 1);
+    const hace12m = new Date(hoy); hace12m.setFullYear(hace12m.getFullYear() - 1);
+    const finAnioAnt = `${hoy.getFullYear() - 1}-12-31`;
+    document.getElementById('dof-tbody').innerHTML = todas.map((s, i) => {
+      if (!ult[i]) return '';
+      const a = valorAl(a3500, ult[i].fecha);
+      const brecha = s.key === 'a3500' || !a ? null : (ult[i].valor / a.valor - 1) * 100;
+      return `<tr${document.getElementById(`dof-${s.key}`).checked ? '' : ' style="opacity:.55"'}>
+        <td><span class="muestra" style="background:${s.color}"></span>${s.label}</td>
+        <td>${fmtNum(ult[i].valor, 2)}</td><td>${ult[i].fecha}</td>
+        ${celdaPct(varPct(s.puntos, iso(hace1m)))}${celdaPct(varPct(s.puntos, finAnioAnt))}${celdaPct(varPct(s.puntos, iso(hace12m)))}
+        <td>${brecha === null ? '—' : fmtPct(brecha)}</td></tr>`;
+    }).join('');
+    estadoEl.textContent = `${activas.map(s => s.puntos.length).reduce((x, y) => x + y, 0).toLocaleString('es-AR')} datos · último: ${ultima}`
+      + (modo === 'brecha' ? ' · la brecha se calcula solo los días con A3500' : '');
+  } catch (err) {
+    estadoEl.textContent = `${msgFalla(err)}`;
+    estadoEl.classList.add('error');
+  }
+}
+
+function activarVentana(id) {
+  const v = VENTANAS.find(x => x.id === id);
+  const tope = v.padre || v.id;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.id === tope));
+  document.querySelectorAll('.ventana').forEach(x => x.classList.remove('active'));
+  document.getElementById(`ventana-${id}`).classList.add('active');
+  cargarVentana(v);
+}
 
 async function init() {
   render();

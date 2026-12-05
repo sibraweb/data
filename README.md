@@ -13,6 +13,7 @@ Ver `api/SETUP.md` para levantar el servidor por primera vez.
 |---|---|---|
 | CER, UVA | `api.bcra.gob.ar` | ✅ automático |
 | Dólar (oficial/blue/MEP/CCL/mayorista) | `dolarapi.com` | ✅ automático (solo valor del día — la serie se arma día a día) |
+| Dólar oficial: A3500 (BCRA) y billete/divisa del Banco Nación | API del BCRA (variable 5) y CSV histórico del BNA | ✅ automático, con histórico desde 2002 (`scrapers/bna_cotizaciones.py`; «oficial» de dolarapi NO es el Nación) |
 | RIPTE | scrape mensual de argentina.gob.ar | ✅ automático |
 | REM — previsiones IPC y tipo de cambio | Excel histórico de BCRA (`historico-relevamiento-expectativas-mercado.xlsx`), se pisa entero cada mes | ✅ automático — ventana "Proyecciones (REM)" muestra la curva del último relevamiento |
 | UOCRA | histórico migrado, sin scraper | ⏳ pendiente relevar fuente de paritarias |

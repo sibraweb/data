@@ -68,6 +68,9 @@ const SbIndices = (() => {
     dolar_mep_compra: 'MEP_COMPRA', dolar_ccl_compra: 'CCL_COMPRA',
     dolar_mayorista_compra: 'MAYORISTA_COMPRA',
     dolar_cripto_compra: 'CRIPTO_COMPRA', dolar_tarjeta_compra: 'TARJETA_COMPRA',
+    // Dólar oficial (05/12/2026): A3500 del BCRA y billete/divisa del Nación.
+    dolar_a3500: 'A3500', dolar_bna_billete: 'BNA_BILLETE_VENTA', dolar_bna_divisa: 'BNA_DIVISA_VENTA',
+    dolar_bna_billete_compra: 'BNA_BILLETE_COMPRA', dolar_bna_divisa_compra: 'BNA_DIVISA_COMPRA',
   };
 
   // Tabs de una sola columna en series_valores (columna = '_'), server.py:224
