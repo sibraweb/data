@@ -30,11 +30,14 @@ from psycopg.rows import dict_row
 # Postgres sea lento).
 _CACHE: dict = {}
 _CACHE_TTL = 90  # segundos
+# Las series anchas (DOLAR: 88 mil filas, unos 5 s de leer y armar) duran 10 min: las carga el scheduler de este
+# mismo proceso, y cada carga ya borra su caché (`_cache_bust("ancha:…")`). 09/12/2026.
+_CACHE_TTL_ANCHA = 600
 
 
 def _cache_get(key: str):
     e = _CACHE.get(key)
-    if e and (time.time() - e[1]) < _CACHE_TTL:
+    if e and (time.time() - e[1]) < (_CACHE_TTL_ANCHA if key.startswith("ancha:") else _CACHE_TTL):
         return e[0]
     return None
 

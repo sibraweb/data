@@ -64,6 +64,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 app = Flask(__name__, static_folder=None)
 CORS(app)
 
+
+# Respuestas grandes comprimidas (09/12/2026, «fijémonos qué pasa con las consultas»): /api/series/dolar son
+# 2,2 MB de JSON (8.014 fechas desde 2002) y viajaban tal cual por Tailscale. Con gzip pesan mucho menos; el
+# navegador lo descomprime solo, así que la pantalla recibe exactamente lo mismo.
+@app.after_request
+def _comprimir(resp):
+    try:
+        if (resp.direct_passthrough or resp.status_code != 200 or "Content-Encoding" in resp.headers
+                or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()
+                or not (resp.mimetype or "").startswith(("application/json", "text/"))):
+            return resp
+        datos = resp.get_data()
+        if len(datos) < 64 * 1024:
+            return resp
+        import gzip
+        resp.set_data(gzip.compress(datos, compresslevel=5))
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Vary"] = ", ".join(x for x in (resp.headers.get("Vary"), "Accept-Encoding") if x)
+    except Exception as e:   # si algo falla, sale sin comprimir
+        print(f"[gzip] {e}", flush=True)
+    return resp
+
 # ── Config de series propias (viven en SIBRATECH_INDICES) ──────────────────
 SERIES = {
     "cer":  {"tab": "CER",  "fecha_col": "FECHA", "valor_col": "VALOR"},
