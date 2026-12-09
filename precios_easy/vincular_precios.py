@@ -120,10 +120,11 @@ def main(argv):
         elif not ya:
             ult_vin += 1
             # El id lo pone la base: max(id)+1 dejaba atras su contador (07/11/2026).
-            db.execute("insert into vinculos_precios (id_vinculo, id_proveedor, nombre_proveedor, cod_prov, "
+            # El nombre del proveedor no se guarda: sale del maestro por id (07/12/2026).
+            db.execute("insert into vinculos_precios (id_vinculo, id_proveedor, cod_prov, "
                        "desc_prov, un_prov, cod_sibra, desc_sibra, coef, activo, notas, fecha_actualizacion) "
-                       "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,'1',%s,%s)",
-                       (f"VIN-{ult_vin:05d}", cfg["id_proveedor"], cfg["proveedor"], pid, desc_prov,
+                       "values (%s,%s,%s,%s,%s,%s,%s,%s,'1',%s,%s)",
+                       (f"VIN-{ult_vin:05d}", cfg["id_proveedor"], pid, desc_prov,
                         v.get("presentacion", ""), cod, s["descripcion"], coef, notas, hoy))
             nv += 1
         yc = db.query("select 1 from cotizaciones where id_proveedor=%s and cod_prov=%s and fecha=%s",
@@ -131,10 +132,10 @@ def main(argv):
         if not yc:
             ult_cot += 1
             db.execute("insert into cotizaciones (id, cod_insumo, descripcion, unidad, fecha, precio, moneda, "
-                       "id_proveedor, proveedor, lugar_entrega, notas, origen, usuario, fecha_carga, cod_prov) "
-                       "values (%s,%s,%s,%s,%s,%s,'ARS',%s,%s,%s,%s,%s,%s,%s,%s)",
+                       "id_proveedor, lugar_entrega, notas, origen, usuario, fecha_carga, cod_prov) "
+                       "values (%s,%s,%s,%s,%s,%s,'ARS',%s,%s,%s,%s,%s,%s,%s)",
                        (f"COT-{ult_cot:05d}", cod, s["descripcion"], v.get("presentacion", "") or s["unidad"], fecha,
-                        f"{precio:.4f}", cfg["id_proveedor"], cfg["proveedor"], cfg.get("lugar", ""),
+                        f"{precio:.4f}", cfg["id_proveedor"], cfg.get("lugar", ""),
                         notas, cfg["origen"], "vinculacion-mod1", hoy, pid))
             nc += 1
     if aplicar:

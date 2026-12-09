@@ -152,10 +152,11 @@ def main():
                     v0 = next(v for v in vs if v["cod_prov"] == cod_prov)
                     s = db.query("select descripcion, unidad from insumos where cod_sibra=%s", (v0["cod_sibra"],))[0]
                     hoy = date.today().isoformat()
+                    # El nombre del proveedor no se guarda: sale del maestro por id (07/12/2026).
                     db.execute("insert into cotizaciones (id, cod_insumo, descripcion, unidad, fecha, precio, moneda, id_proveedor, "
-                               "proveedor, lugar_entrega, notas, origen, usuario, fecha_carga, cod_prov, fecha_desde) "
-                               "values (%s,%s,%s,%s,%s,%s,'ARS',%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                               (f"COT-{n:05d}", v0["cod_sibra"], s["descripcion"], s["unidad"], hoy, f"{precio:.4f}", idp, nombre,
+                               "lugar_entrega, notas, origen, usuario, fecha_carga, cod_prov, fecha_desde) "
+                               "values (%s,%s,%s,%s,%s,%s,'ARS',%s,%s,%s,%s,%s,%s,%s,%s)",
+                               (f"COT-{n:05d}", v0["cod_sibra"], s["descripcion"], s["unidad"], hoy, f"{precio:.4f}", idp,
                                 "Resistencia (CP 3506)", f"{nombre} {zona} neto · {marca}", origen, "actualizar-vinculados", hoy, cod_prov,
                                 hoy))
                     nuevas += 1

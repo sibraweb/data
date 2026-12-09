@@ -833,8 +833,9 @@ def leer_cotizaciones(id_proveedor: str) -> list[dict]:
     with _conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, descripcion, cod_prov, fecha, precio FROM cotizaciones "
-                "WHERE id_proveedor = %s AND fecha <> '' AND precio <> '' "
+                # El número, no el texto (plan de precios numéricos de sibra-obra-repo, fase 2, 08/12/2026).
+                "SELECT id, descripcion, cod_prov, fecha, precio_num::float8 AS precio FROM cotizaciones "
+                "WHERE id_proveedor = %s AND fecha <> '' AND precio_num IS NOT NULL "
                 "ORDER BY fecha, id",
                 (id_proveedor,),
             )
@@ -903,9 +904,11 @@ def proveedores_con_cotizaciones() -> dict:
     with _conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id_proveedor, max(proveedor) AS nombre, count(*) AS n "
-                "FROM cotizaciones WHERE id_proveedor <> '' "
-                "GROUP BY id_proveedor ORDER BY n DESC"
+                # El nombre sale del maestro: la cotización solo guarda el id (07/12/2026).
+                "SELECT c.id_proveedor, max(e.razon_social) AS nombre, count(*) AS n "
+                "FROM cotizaciones c LEFT JOIN erp.entidades e ON e.id::text = trim(c.id_proveedor) "
+                "WHERE c.id_proveedor <> '' "
+                "GROUP BY c.id_proveedor ORDER BY n DESC"
             )
             rows = cur.fetchall()
     resultado = {r["id_proveedor"]: (r["nombre"] or r["id_proveedor"]) for r in rows}

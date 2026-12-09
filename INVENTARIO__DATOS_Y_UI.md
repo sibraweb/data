@@ -166,3 +166,12 @@ grupos entra en un menú horizontal que se desliza.
 4. MERVAL y MAV parados: ¿los arreglamos ahora o van a la cola?
 5. Para el valor de los equipos, ¿confirmás la **divisa vendedora del Nación**
    (`dolar_bna_divisa`) y el **A3500** para lo que pida CAMARCO o un contrato?
+
+## Precios de `cotizaciones`: se leen del número (08/12/2026)
+
+En la base, `public.cotizaciones.precio` es texto. Desde la migración `0082_precios_numericos.sql` de `sibra-obra-repo`, cada precio tiene al lado su `precio_num numeric`, y un disparador mantiene iguales las dos columnas.
+
+- **Lectura:** `api/db.py` (`leer_cotizaciones`) lee `precio_num` y filtra con `precio_num is not null` en vez de `precio <> ''`.
+- **Prueba:** las 2.539 filas del proveedor con más cotizaciones dieron el mismo precio antes y después.
+
+Plan completo: `sibra-obra-repo/MDs/PLAN__PRECIOS_NUMERICOS.md`.
