@@ -695,11 +695,13 @@ const SbIndices = (() => {
       if (ajuste !== 'ninguno' && !RESUMEN_AJUSTES.has(ajuste)) return err(404, `ajuste desconocido: ${ajuste}`);
       if (ajuste !== 'ninguno' || q.get('calcular')) return ok(await resumenCalculado(ajuste));
       const { filas } = await SibraSB.rest(
-        'indices_resumen_publico?select=*&order=fecha_publicacion.desc&limit=1');
+        'indices_resumen_publico?select=fecha_publicacion&order=fecha_publicacion.desc&limit=1');
       if (!filas.length) return err(422, 'todavía no hay resumen publicado');
       const dia = filas[0].fecha_publicacion;
       const todas = await SibraSB.selectAll(
-        `indices_resumen_publico?select=*&fecha_publicacion=eq.${dia}`);
+        // Los números salen de las columnas numeric (_num, migración 0090), con el nombre de siempre.
+        `indices_resumen_publico?select=familia,ultima_fecha,ultimo_valor:ultimo_valor_num,mom:mom_num,d30:d30_num,`
+        + `ytd:ytd_num,yoy:yoy_num,yoy_anualizada:yoy_anualizada_num,a5:a5_num&fecha_publicacion=eq.${dia}`);
       const porFamilia = new Map(todas.map(r => [r.familia, r]));
       return ok(RESUMEN_SERIES.map(([nombre, familia]) => {
         const r = porFamilia.get(familia) || {};

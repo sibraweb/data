@@ -521,7 +521,7 @@ def recalcular_ipc_nivel() -> int:
             )
             var = [(r["fecha"], float(r["valor"])) for r in cur.fetchall()]
             cur.execute(
-                """SELECT ultimo_valor, ultima_fecha FROM indices_resumen_publico
+                """SELECT ultimo_valor_num::float8 AS ultimo_valor, ultima_fecha FROM indices_resumen_publico
                    WHERE clave LIKE %s ORDER BY fecha_publicacion DESC LIMIT 1""",
                 ("%ipc_nivel",),
             )
@@ -871,7 +871,8 @@ def codigos_vinculados(id_proveedor: str, cod_prov: str) -> set[str]:
         return cached
     with _conectar() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT cod_prov, trim(cod_sibra) cod_sibra, coalesce(nullif(trim(coef), ''), '1') coef "
+            # coef_num: el número (migración 0090); sin coef vale 1, como antes con el texto vacío
+            cur.execute("SELECT cod_prov, trim(cod_sibra) cod_sibra, coalesce(coef_num, 1)::float8 coef "
                         "FROM vinculos_precios WHERE trim(coalesce(id_proveedor, '')) = %s "
                         "AND coalesce(trim(activo), '1') = '1' AND coalesce(trim(cod_sibra), '') <> ''",
                         (str(id_proveedor),))
