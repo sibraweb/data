@@ -364,15 +364,67 @@ def _guardar_simple(tab: str, rows: list[dict]) -> int:
     ya fue migrada, sino en Sheets — mismo comportamiento append-only en
     los dos casos (ON CONFLICT/upsert_series nunca corrigen, solo agregan)."""
     if tab in SERIES_SIMPLES_SUPABASE:
-        return db.upsert_valores_simple(tab, rows)
+        return _anotar(tab, db.upsert_valores_simple(tab, _solo_recientes(tab, rows)))
     return sheets.upsert_series(_sheet_id(), tab, ["FECHA", "VALOR"], "FECHA", rows)
 
 
 def _guardar_ancha(tab: str, headers: list[str], rows: list[dict]) -> int:
     """rows = [{"FECHA":.., col1:.., col2:.., ...}, ...] (headers sin "FECHA")."""
     if tab in SERIES_ANCHAS_SUPABASE:
-        return db.upsert_valores_ancha_bulk(tab, rows, headers)
+        return _anotar(tab, db.upsert_valores_ancha_bulk(tab, _solo_recientes(tab, rows), headers))
     return sheets.upsert_series(_sheet_id(), tab, ["FECHA"] + headers, "FECHA", rows)
+
+
+# ── Solo lo nuevo (Juan, 15/12/2026: «todos los jobs deberían saber qué información
+# tienen y solo buscar lo nuevo» y «si la información no cambió, no la releves») ──────
+#
+# Antes cada fuente bajaba la serie ENTERA (BCRA desde 2001, TIM desde 1993, MERVAL
+# desde 2000) y la mandaba a la base, que descartaba lo repetido con ON CONFLICT DO
+# NOTHING: decenas de miles de filas por día para que entren una o dos. Ahora se pide al
+# portal (donde la fuente lo acepta) y se guarda solo desde la última fecha que ya está
+# menos un margen.
+#
+# ⚠ NO SE PIERDE NADA: la base nunca corregía una fila vieja (DO NOTHING), así que lo
+# que se deja de mandar se iba a descartar igual. Lo único que el margen no cubre es un
+# hueco viejo o una columna nueva en fechas viejas: para eso está `--todo`
+# (`sincronizar_todo.py --todo` o INDICES_TODO=1), que vuelve a mandar todo.
+RELEER_TODO = os.environ.get("INDICES_TODO") == "1"
+MARGEN_DIAS = 120        # cubre las mensuales que se publican con atraso (UOCRA, CAC, RIPTE)
+# Lo prende `sincronizar_todo.py`: el conjunto de series que sumaron filas en la corrida.
+# None = no se lleva la cuenta (un refresco suelto por HTTP), y entonces nada se saltea.
+SERIES_CON_NUEVOS: set | None = None
+
+
+_ULTIMAS: dict = {}
+
+
+def _desde_de(tab: str, margen_dias: int = MARGEN_DIAS) -> str | None:
+    """'YYYY-MM-DD' desde donde pedir/guardar, o None = todo (sin datos o `--todo`)."""
+    if RELEER_TODO or tab not in SERIES_EN_SUPABASE:
+        return None
+    try:
+        if tab not in _ULTIMAS:           # una consulta por serie y por corrida
+            _ULTIMAS[tab] = db.ultima_fecha(tab)
+        ult = _ULTIMAS[tab]
+    except Exception as e:
+        print(f"[scheduler] {tab}: no pude ver la última fecha ({type(e).__name__}); va todo")
+        return None
+    if not ult:
+        return None
+    return (dt.date.fromisoformat(ult) - dt.timedelta(days=margen_dias)).isoformat()
+
+
+def _solo_recientes(tab: str, rows: list[dict], margen_dias: int = MARGEN_DIAS) -> list[dict]:
+    desde = _desde_de(tab, margen_dias)
+    if not desde:
+        return rows
+    return [r for r in rows if str(r.get("FECHA") or "")[:10] >= desde]
+
+
+def _anotar(tab: str, n: int) -> int:
+    if n and SERIES_CON_NUEVOS is not None:
+        SERIES_CON_NUEVOS.add(tab)
+    return n
 
 
 # ── Series propias ──────────────────────────────────────────────────────────
@@ -1339,6 +1391,14 @@ PUBLICO_RESUMEN_COLS = [
 
 def publicar_resumen():
     hoy = dt.date.today().isoformat()
+    # Si en esta corrida no entró nada en ninguna serie, el resumen daría lo mismo que la
+    # publicación anterior (se calcula contra la última fecha de cada serie, no contra hoy)
+    # y la página lee la última: no se vuelve a leer todo para escribir lo mismo
+    # (15/12/2026). Suelto, por HTTP, publica siempre.
+    if SERIES_CON_NUEVOS is not None and not SERIES_CON_NUEVOS and not RELEER_TODO:
+        print("[scheduler] RESUMEN público: sin datos nuevos en ninguna serie, "
+              "queda la publicación anterior")
+        return
 
     filas = []
     for nombre, familia in RESUMEN_SERIES:
@@ -1392,7 +1452,10 @@ def get_variacion():
 
 def _refrescar_series_bcra(lista):
     for tab, fetch_fn in lista:
-        serie = fetch_fn()
+        # Solo lo nuevo: la API del BCRA acepta `desde`. Las diarias con 15 días de
+        # margen; la inflación es mensual y sale con atraso, así que va con el general.
+        desde = _desde_de(tab, MARGEN_DIAS if tab == "INFLACION_INDEC" else 15)
+        serie = fetch_fn(desde=desde)
         rows = [{"FECHA": r["fecha"], "VALOR": r["valor"]} for r in serie]
         n = _guardar_simple(tab, rows)
         print(f"[scheduler] {tab} +{n} filas")
@@ -1434,12 +1497,13 @@ def refrescar_merval():
     una sola fuente y un misterio.
     """
     fuente, serie, error = "investing", [], None
+    desde = _desde_de("MERVAL", 15)      # solo lo nuevo (15/12/2026); None = desde el principio
     try:
-        serie = investing.fetch_merval()
+        serie = investing.fetch_merval(desde or "2000-01-01")
     except Exception as e:
         error = f"{type(e).__name__}: {str(e)[:90]}"
         fuente = "yahoo"
-        serie = yahoo.fetch_merval()
+        serie = yahoo.fetch_merval(desde)
     n = _guardar_simple("MERVAL", serie)
     if error:
         print(f"[scheduler] MERVAL: investing fallo ({error}) -> se uso yahoo")
@@ -1555,7 +1619,7 @@ def refrescar_uocra():
         "OFICIAL_ESPECIALIZADO_NO_REM", "OFICIAL_NO_REM", "MEDIO_OFICIAL_NO_REM",
         "AYUDANTE_NO_REM", "SERENO_NO_REM",
     ]
-    serie = uocra.fetch_uocra()
+    serie = uocra.fetch_uocra(releer=RELEER_TODO)
     # ⚠ Un acuerdo trae los meses que vienen (el de sep-2026 trae hasta nov).
     # No se cargan antes de que rijan: `presuapp_actualizar_mano_de_obra` toma
     # el max(fecha) de UOCRA, y con noviembre adentro el catálogo cobraría la
@@ -1909,6 +1973,8 @@ def refrescar_certificados():
     republicó (compara URLs); casi siempre termina en «sin novedad»."""
     import cargar_camarco_certificados as cc
     r = cc.sincronizar()
+    if r["nuevo"]:
+        _anotar("CERT_BNA", 1)
     print("[scheduler] CERT_BNA " + (f"cargado hasta {r['ultimo_dia']} ({r['dias']} días)"
           if r["nuevo"] else f"sin novedad, vigente el de {r['publicado']} (dato hasta {r.get('ultimo_dia')})"))
 

@@ -181,11 +181,16 @@ def parsear_resumen(texto: str) -> dict | None:
     }
 
 
-def fetch_cargas_sociales() -> list[dict]:
+def fetch_cargas_sociales(saltar: set | None = None, vistas: set | None = None) -> list[dict]:
     """Todas las publicaciones de incidencia que estan en la API de medios.
 
     Una fila por (grupo, vigencia), con los diez items y el coeficiente total.
+
+    `saltar`: URLs de PDF ya leidos, que no se vuelven a bajar (15/12/2026: una
+    publicacion de CAMARCO no cambia). `vistas`, si viene, se completa con cada URL de
+    resumen que se miro, se haya podido leer o no, para que la proxima no la repita.
     """
+    saltar = saltar or set()
     medios = requests.get(MEDIA, timeout=60, headers=HEADERS, verify=False).json()
     if not isinstance(medios, list):
         return []
@@ -207,6 +212,10 @@ def fetch_cargas_sociales() -> list[dict]:
         # de memoria y la circular una sola con el coeficiente en prosa
         if "resumen" not in url.lower():
             continue
+        if url in saltar:
+            continue
+        if vistas is not None:
+            vistas.add(url)
         try:
             b = requests.get(url, timeout=90, headers=HEADERS, verify=False).content
             with pdfplumber.open(io.BytesIO(b)) as pdf:

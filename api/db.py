@@ -467,6 +467,20 @@ def leer_serie_ancha(serie: str) -> list[dict]:
     return resultado
 
 
+def ultima_fecha(serie: str) -> str | None:
+    """La última fecha que ya está de esa serie ('YYYY-MM-DD'), o None si no hay nada.
+
+    Para pedir y guardar solo lo nuevo (Juan, 15/12/2026: «todos los jobs deberían saber
+    qué información tienen y solo buscar lo nuevo»). Una consulta por el índice
+    (serie, columna, fecha), sin leer la serie."""
+    with _conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT MAX(fecha) AS f FROM series_valores WHERE serie = %s", (serie,))
+            r = cur.fetchone()
+    f = r and r.get("f")
+    return f.isoformat() if f else None
+
+
 def upsert_valores_simple(serie: str, rows: list[dict], fecha_col: str = "FECHA", valor_col: str = "VALOR") -> int:
     """Para series de una sola columna (ej. CER): rows = [{"FECHA":.., "VALOR":..}, ...]."""
     tuplas = [(serie, r[fecha_col], _num(r.get(valor_col))) for r in rows if r.get(fecha_col)]

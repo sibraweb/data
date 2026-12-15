@@ -27,6 +27,8 @@ import os
 import argparse
 import csv
 import datetime as _dt
+import io
+import json
 import sys
 from pathlib import Path
 
@@ -45,6 +47,20 @@ load_dotenv(BASE.parent / ".env")
 
 import db  # noqa: E402
 
+# `RELEER=1` (o `--todo`): vuelve a abrir los PDF de CAMARCO aunque ya esten leidos.
+RELEER = os.environ.get("INDICES_TODO") == "1"
+
+
+def _leer_csv(ruta: Path) -> list[dict]:
+    if not ruta.exists():
+        return []
+    try:
+        with open(ruta, encoding="utf-8-sig", newline="") as fh:
+            return list(csv.DictReader(fh, delimiter=";"))
+    except Exception:
+        return []
+
+
 DESTINO = Path(os.path.join(os.environ.get("SIBRA_DRIVE", r"H:\My Drive"), r"web_sibra\indices"))
 
 
@@ -57,11 +73,25 @@ def _escribir(destino: Path, nombre: str, columnas: list[str],
     """
     destino.mkdir(parents=True, exist_ok=True)
     ruta = destino / nombre
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fieldnames=columnas, extrasaction="ignore",
+                       delimiter=";")
+    w.writeheader()
+    w.writerows(filas)
+    nuevo = buf.getvalue()
+    # ⚠ SI NO CAMBIO, NO SE REESCRIBE (15/12/2026: «si la informacion no cambio, no la
+    # releves»). Reescribir el mismo CSV todos los dias lo vuelve a subir a Drive y le
+    # cambia la fecha, y quien lo mira cree que hay algo nuevo.
+    try:
+        if ruta.exists():
+            with open(ruta, encoding="utf-8-sig", newline="") as fh:
+                if fh.read() == nuevo:
+                    print("   %-42s %6d filas · sin cambios, no se reescribe" % (nombre, len(filas)))
+                    return ruta
+    except Exception:
+        pass
     with open(ruta, "w", encoding="utf-8-sig", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=columnas, extrasaction="ignore",
-                           delimiter=";")
-        w.writeheader()
-        w.writerows(filas)
+        fh.write(nuevo)
     print("   %-42s %6d filas" % (nombre, len(filas)))
     return ruta
 
@@ -71,7 +101,33 @@ def _escribir(destino: Path, nombre: str, columnas: list[str],
 def exportar_cargas(destino: Path) -> None:
     """El coeficiente sobre el jornal, item por item. Esto es el 2,15."""
     import camarco_cargas
-    pubs = camarco_cargas.fetch_cargas_sociales()
+    # Solo lo nuevo (15/12/2026): un resumen ya leido no se vuelve a bajar. Los que
+    # estan en el CSV se conservan tal cual y se suman los nuevos. `RELEER=1` relee todo.
+    col_res = ["grupo", "vigencia", "publicado", "coeficiente_pct", "factor",
+               "art_cuota_pactada_pct", "art_cuota_mes", "suma_controlada", "fuente"]
+    col_det = ["grupo", "vigencia", "publicado", "item", "concepto",
+               "incidencia_pct", "clase", "fuente"]
+    viejo_res = [] if RELEER else _leer_csv(destino / "camarco_cargas_sociales_coeficiente.csv")
+    viejo_det = [] if RELEER else _leer_csv(destino / "camarco_cargas_sociales_items.csv")
+    vistas_json = BASE.parent / "datos" / "camarco_cargas_vistas.json"
+    vistas = set()
+    if not RELEER:
+        vistas = {f["fuente"] for f in viejo_res if f.get("fuente")}
+        try:
+            vistas |= set(json.loads(vistas_json.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    saltar = set(vistas)
+    pubs = camarco_cargas.fetch_cargas_sociales(saltar=saltar, vistas=vistas)
+    try:
+        vistas_json.parent.mkdir(parents=True, exist_ok=True)
+        vistas_json.write_text(json.dumps(sorted(vistas), indent=1), encoding="utf-8")
+    except Exception as e:
+        print("   (no pude anotar los resumenes vistos: %s)" % e)
+    if not pubs and viejo_res:
+        print("   cargas sociales: sin datos nuevos (ningun resumen nuevo de CAMARCO; "
+              "quedan los %d del CSV)" % len(viejo_res))
+        return
 
     detalle, resumen = [], []
     for p in pubs:
@@ -102,13 +158,13 @@ def exportar_cargas(destino: Path) -> None:
                 "clase": i["CLASE"], "fuente": p["FUENTE"],
             })
 
-    _escribir(destino, "camarco_cargas_sociales_coeficiente.csv",
-              ["grupo", "vigencia", "publicado", "coeficiente_pct", "factor",
-               "art_cuota_pactada_pct", "art_cuota_mes", "suma_controlada",
-               "fuente"], resumen)
-    _escribir(destino, "camarco_cargas_sociales_items.csv",
-              ["grupo", "vigencia", "publicado", "item", "concepto",
-               "incidencia_pct", "clase", "fuente"], detalle)
+    claves = {(f["grupo"], f["vigencia"]) for f in resumen}
+    resumen += [f for f in viejo_res if (f.get("grupo"), f.get("vigencia")) not in claves]
+    detalle += [f for f in viejo_det if (f.get("grupo"), f.get("vigencia")) not in claves]
+    resumen.sort(key=lambda f: (str(f["grupo"]), str(f["vigencia"])))
+    detalle.sort(key=lambda f: (str(f["grupo"]), str(f["vigencia"]), str(f["item"])))
+    _escribir(destino, "camarco_cargas_sociales_coeficiente.csv", col_res, resumen)
+    _escribir(destino, "camarco_cargas_sociales_items.csv", col_det, detalle)
 
 
 def exportar_cac(destino: Path) -> None:
@@ -147,7 +203,13 @@ def exportar_cac(destino: Path) -> None:
 def exportar_acuerdos(destino: Path, con_pdf: int = 12) -> None:
     """Los acuerdos salariales con su fecha de publicacion y de firma."""
     import camarco_laboral
-    acs = camarco_laboral.fetch_acuerdos(paginas=4, con_pdf=con_pdf)
+    # La fecha de suscripcion sale del PDF del acuerdo, que no cambia: la que ya esta
+    # en el CSV se reusa y el PDF no se vuelve a abrir (15/12/2026).
+    conocidas = {} if RELEER else {
+        f["link"]: f["fecha_suscripcion"]
+        for f in _leer_csv(destino / "camarco_acuerdos_salariales.csv")
+        if f.get("link") and f.get("fecha_suscripcion")}
+    acs = camarco_laboral.fetch_acuerdos(paginas=4, con_pdf=con_pdf, conocidas=conocidas)
     filas = [{
         "fecha_publicacion": a["FECHA_PUBLICACION"],
         "fecha_suscripcion": a["FECHA_SUSCRIPCION"] or "",
@@ -224,6 +286,11 @@ def exportar_topes(destino: Path) -> None:
                 for f in csv.DictReader(fh, delimiter=";"):
                     viejas[f[clave]] = f
         for f in nuevas:
+            v = viejas.get(f[clave])
+            # mismo valor que ya estaba: queda la fila vieja (y su `leido_el`), asi el
+            # archivo no cambia todos los dias por la fecha de lectura (15/12/2026)
+            if v and all(str(v.get(c, "")) == str(f.get(c, "")) for c in cols if c != "leido_el"):
+                continue
             viejas[f[clave]] = f
         filas = [viejas[k] for k in sorted(viejas)]
         _escribir(destino, nombre, cols, filas)

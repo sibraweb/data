@@ -191,13 +191,57 @@ def _ocr_pagina(page) -> str:
         return ""
 
 
-def fetch_uocra(max_pdfs: int = 6) -> list[dict]:
+# Lo ya leído de cada PDF (Juan, 15/12/2026: «si la información no cambió, no la
+# releves»). Un acuerdo publicado no cambia: se guardan sus filas por URL y la próxima
+# corrida no lo vuelve a bajar ni a pasar por OCR. Se guardan las filas y no solo la
+# URL porque los meses que todavía no rigen se cargan recién el mes que empiezan: la
+# corrida de ese mes los necesita aunque no baje el PDF. Uno que no se pudo leer se
+# reintenta a la semana. `releer=True` (o borrar el archivo) vuelve a leer todos.
+LEIDOS = Path(__file__).resolve().parent.parent / "datos" / "uocra_pdfs_leidos.json"
+REINTENTO_DIAS = 7
+
+
+def _leidos() -> dict:
+    try:
+        import json
+        return json.loads(LEIDOS.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _guardar_leidos(d: dict) -> None:
+    try:
+        import json
+        LEIDOS.parent.mkdir(parents=True, exist_ok=True)
+        LEIDOS.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:
+        print(f"[uocra] no pude guardar lo leído ({e}); la próxima corrida relee los PDF")
+
+
+def fetch_uocra(max_pdfs: int = 6, releer: bool = False) -> list[dict]:
+    import datetime as _dt
     urls = _listar_pdfs_76_75()[:max_pdfs]
     por_fecha: dict[str, dict] = {}
     saltados = []
     via_ocr = []
+    leidos = {} if releer else _leidos()
+    hoy = _dt.date.today()
+    de_antes = 0
 
     for url in urls:
+        previo = leidos.get(url) or {}
+        if previo.get("filas"):
+            de_antes += 1
+            for fila in previo["filas"]:
+                por_fecha.setdefault(fila["FECHA"], fila)
+            continue
+        if previo.get("fallo"):
+            try:
+                if (hoy - _dt.date.fromisoformat(previo["fallo"])).days < REINTENTO_DIAS:
+                    saltados.append(f"{url} (no se pudo leer el {previo['fallo']}; se reintenta a la semana)")
+                    continue
+            except ValueError:
+                pass
         try:
             r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
             r.raise_for_status()
@@ -223,11 +267,17 @@ def fetch_uocra(max_pdfs: int = 6) -> list[dict]:
             filas = _parsear_anexo_i(texto_anexo1)
             if not filas:
                 saltados.append(url)
+                leidos[url] = {"fallo": hoy.isoformat()}
                 continue
+            leidos[url] = {"filas": filas, "leido": hoy.isoformat()}
             for fila in filas:
                 por_fecha.setdefault(fila["FECHA"], fila)  # el más reciente listado gana
         except Exception as exc:
             saltados.append(f"{url} ({exc})")
+
+    _guardar_leidos(leidos)
+    if de_antes:
+        print(f"[uocra] {de_antes} PDF(s) ya leídos antes: no se vuelven a bajar")
 
     if via_ocr:
         print(f"[uocra] {len(set(via_ocr))} PDF(s) leídos por OCR (imagen escaneada, sin texto real)")

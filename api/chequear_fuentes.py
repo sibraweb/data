@@ -73,7 +73,7 @@ def _fuentes():
     return [
         ("RIPTE",       "RIPTE",       ripte.fetch_serie),
         ("SMVM",        "SMVM",        smvm.fetch_serie),
-        ("UOCRA",       "UOCRA",       uocra.fetch_uocra),
+        ("UOCRA",       "UOCRA",       lambda: uocra.fetch_uocra(releer=True)),
         ("SALARIOS",    "SALARIOS",    salarios.fetch_salarios),
         ("TIM",         "TIM",         tim.fetch_tim),
         ("RIESGO_PAIS", "RIESGO_PAIS", argentinadatos.fetch_riesgo_pais),

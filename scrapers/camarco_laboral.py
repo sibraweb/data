@@ -151,7 +151,7 @@ def fecha_suscripcion_del_pdf(url: str, publicado: str | None = None,
     return fecha
 
 
-def fetch_acuerdos(paginas: int = 4, con_pdf: int = 0) -> list[dict]:
+def fetch_acuerdos(paginas: int = 4, con_pdf: int = 0, conocidas: dict | None = None) -> list[dict]:
     """Los acuerdos del feed laboral, del mas nuevo al mas viejo.
 
     `paginas`: de 25 entradas cada una.
@@ -187,7 +187,12 @@ def fetch_acuerdos(paginas: int = 4, con_pdf: int = 0) -> list[dict]:
         if len(datos) < 25:
             break
 
+    conocidas = conocidas or {}
     for f in filas[:con_pdf]:
+        # ya leida en una corrida anterior (link -> fecha): el PDF no cambia
+        if conocidas.get(f["LINK"]):
+            f["FECHA_SUSCRIPCION"] = conocidas[f["LINK"]]
+            continue
         for u in f["PDFS"]:
             fecha = fecha_suscripcion_del_pdf(u, publicado=f["FECHA_PUBLICACION"])
             if fecha:
