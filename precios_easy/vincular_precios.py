@@ -51,9 +51,10 @@ def _por_la_puerta(body):
     habían entrado sin insumo y limpia el caché. Devuelve el JSON, o None si el servidor
     no está (se cae a escribir la tabla directo, con las mismas reglas)."""
     try:
+        import obra_servicio   # S1a: índices se presenta ante Obra con su token
         req = urllib.request.Request(OBRA_URL + "/maestros/crosswalk/aprender",
                                      data=json.dumps(body).encode("utf-8"), method="POST",
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json", **obra_servicio.cabecera("indices")})
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
