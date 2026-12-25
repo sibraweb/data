@@ -6,7 +6,7 @@
 <title>Sibratech · Índices</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="shared/sibra-sb.js?v=3"></script>
-<script src="shared/sibra-indices-api.js?v=2026-12-10a"></script>
+<script src="shared/sibra-indices-api.js?v=2026-12-24a"></script>
 <style>
   :root {
     --red: #E10600;
@@ -330,12 +330,27 @@ const APYMECO_SERIES = [
   { value: 'icc_santa_fe:GENERAL', label: 'ICC Santa Fe · General' },
 ];
 
+// Sueldo promedio por sector (scrapers/salarios_sector.py), sin estacionalidad:
+// sin el salto del aguinaldo, que en junio y diciembre taparía todo lo demás.
+const SECTORES_SUELDO = [
+  ['TOTAL', 'Total sector privado'], ['COMERCIO', 'Comercio'], ['CONSTRUCCION', 'Construcción'],
+  ['INDUSTRIA', 'Industria'], ['TRANSPORTE', 'Transporte y comunicaciones'],
+  ['HOTELES_RESTAURANTES', 'Hoteles y restaurantes'], ['ENSENANZA', 'Enseñanza privada'],
+  ['SALUD', 'Salud privada'], ['FINANCIERO', 'Bancos y financieras'],
+  ['INMOBILIARIO_EMPRESAS', 'Inmobiliarias y servicios a empresas'],
+  ['SERVICIOS_PERSONALES', 'Servicios sociales y personales'],
+  ['ELECTRICIDAD_GAS_AGUA', 'Electricidad, gas y agua'], ['AGRO', 'Agro'],
+  ['MINERIA_PETROLEO', 'Minería y petróleo'], ['PESCA', 'Pesca'],
+];
 const SALARIOS_SERIES = [
   { value: 'salarios:INDICE_TOTAL', label: 'Índice total' },
   { value: 'salarios:PRIVADO_REGISTRADO', label: 'Sector privado registrado' },
   { value: 'salarios:PUBLICO', label: 'Sector público' },
   { value: 'salarios:TOTAL_REGISTRADO', label: 'Total registrado (privado + público)' },
   { value: 'salarios:NO_REGISTRADO', label: 'Sector no registrado (estimado, EPH)' },
+  { value: 'smvm', label: '$ · Salario mínimo (SMVM)' },
+  { value: 'haber_minimo', label: '$ · Jubilación mínima (sin bono)' },
+  ...SECTORES_SUELDO.map(([c, n]) => ({ value: `salario_sector:${c}`, label: `$ · Sueldo promedio · ${n}` })),
 ];
 
 const ALQUILER_SERIES = [
@@ -384,7 +399,7 @@ const VENTANAS = [
   { id: 'ipc', nombre: 'IPC (INDEC)', familia: 'ipc_nivel', nombreSerie: 'IPC (INDEC) · índice nivel' },
   { id: 'materiales', nombre: 'Materiales', esMateriales: true },
   { id: 'apymeco', nombre: 'APYMECO', familia: 'apymeco', proyectable: true, esApymeco: true },
-  { id: 'salarios', nombre: 'Salarios (INDEC)', familia: 'salarios:INDICE_TOTAL', esSalarios: true },
+  { id: 'salarios', nombre: 'Salarios', familia: 'salarios:INDICE_TOTAL', esSalarios: true },
   { id: 'financiamiento', nombre: 'Financiamiento', esFinanciamiento: true },
   { id: 'rem', nombre: 'Proyecciones (REM)', esRem: true },
   { id: 'obra', nombre: 'Cálculo de Obra', esObra: true },
@@ -927,6 +942,7 @@ function render() {
         `}
         ${v.esRem ? `<div id="rem-extra-${v.id}"></div>` : ''}
         ${v.esUocra ? `<div id="uocra-vigentes"></div>` : ''}
+        ${v.esSalarios ? `<div id="salarios-tabla"></div>` : ''}
         ${(!v.esRem && !v.esFinanciamiento && !v.esCertificados) ? `
           <h3 style="margin-top:20px">Calcular entre dos fechas</h3>
           <p class="estado" style="margin-top:0">Calcula sobre la MISMA serie que está graficada arriba (con el ajuste elegido). Si la serie es mensual y la fecha pedida cae en medio de un mes, se usa el último dato publicado en o antes de esa fecha (ej. IPC del 3 de abril = el dato de fin de marzo).</p>
@@ -2097,6 +2113,7 @@ async function cargarVentana(v) {
     estadoEl.textContent = textoEstado;
     dibujar(v.id, [{ label: nombreSerieBase + sufijo, puntos }], puntosProy);
     if (v.esUocra) await pintarValoresVigentesUocra();
+    if (v.esSalarios) await pintarTablaSalarios();
   } catch (err) {
     estadoEl.textContent = `${msgFalla(err)}`;
     estadoEl.classList.add('error');
@@ -2140,6 +2157,56 @@ async function pintarValoresVigentesUocra() {
       </div>`;
   } catch (err) {
     cont.innerHTML = '';
+  }
+}
+
+// Todos los sueldos en una tabla, cada uno con su ÚLTIMO VALOR PUBLICADO (Juan,
+// 25/12/2026: «hay que respetar cuál es el último valor publicado»). Los 12
+// meses terminan en el mes de ese dato, no hoy, y la inflación se mide en esos
+// mismos 12: por eso cada renglón dice de qué mes a qué mes va.
+async function pintarTablaSalarios() {
+  const cont = document.getElementById('salarios-tabla');
+  if (!cont || cont.dataset.listo) return;
+  try {
+    const traer = async ruta => {
+      const r = await pedir(ruta);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    };
+    const [sectores, smvm, haber, ipc] = await Promise.all([
+      traer('/api/series/salario_sector'), traer('/api/ajustar?familia=smvm&indice=ninguno'),
+      traer('/api/ajustar?familia=haber_minimo&indice=ninguno'), traer('/api/ajustar?familia=ipc_nivel&indice=ninguno'),
+    ]);
+    const ipcMes = new Map(ipc.map(p => [p.fecha.slice(0, 7), p.valor]));
+    const porMes = serie => new Map(serie.map(p => [p.fecha.slice(0, 7), Number(p.valor)]));
+    const series = [
+      ['Salario mínimo (SMVM)', porMes(smvm)], ['Jubilación mínima (sin bono)', porMes(haber)],
+      ...SECTORES_SUELDO.map(([col, nombre]) => [nombre,
+        porMes(sectores.filter(r => r[col] != null).map(r => ({ fecha: r.FECHA, valor: r[col] })))]),
+    ];
+    const filas = series.map(([nombre, s]) => {
+      const mes = [...s.keys()].sort().at(-1);
+      if (!mes) return '';
+      const antes = `${+mes.slice(0, 4) - 1}${mes.slice(4)}`;
+      const nominal = s.has(antes) ? s.get(mes) / s.get(antes) : null;
+      const real = nominal && ipcMes.has(mes) && ipcMes.has(antes) ? nominal / (ipcMes.get(mes) / ipcMes.get(antes)) : null;
+      return `<tr><td>${nombre}</td><td>$ ${fmtNum(s.get(mes), 0)}</td><td>${_cfecha(mes)}</td>
+        <td>${_cfecha(antes)} a ${_cfecha(mes)}</td><td>${nominal ? _cpct((nominal - 1) * 100) : '—'}</td>
+        ${real ? `<td style="color:var(${real >= 1 ? '--green' : '--red'})">${_cpct((real - 1) * 100)}</td>`
+               : `<td>${ipcMes.has(mes) ? '—' : `falta el IPC de ${_cfecha(mes)}`}</td>`}</tr>`;
+    }).join('');
+    if (!filas) return;
+    cont.innerHTML = `
+      <h3 style="margin-top:20px">Último sueldo publicado, por mes</h3>
+      <div class="tabla-wrap"><table class="tabla-resumen">
+        <thead><tr><th>Sueldo</th><th>Por mes</th><th>Dato de</th><th>12 meses medidos</th><th>Subió</th><th>Contra la inflación</th></tr></thead>
+        <tbody>${filas}</tbody></table></div>
+      <p class="estado">Los 12 meses terminan en la fecha de cada dato, no hoy, y la inflación es la de esos mismos 12 meses.
+      Los sectores son el sueldo bruto promedio que se pagó a los empleados privados en blanco, sin el efecto del
+      aguinaldo: salen con unos seis meses de atraso. No son el básico de convenio, que para la construcción está en UOCRA.</p>`;
+    cont.dataset.listo = '1';
+  } catch (err) {
+    cont.innerHTML = `<p class="estado error">No se pudo armar la tabla de sueldos (${err.message}).</p>`;
   }
 }
 
@@ -2355,6 +2422,12 @@ const CATALOGO = [
   ['salarios:INDICE_TOTAL', 'Salarios INDEC · total', 'Mano de obra', 'nivel', 'sueldo'],
   ['salarios:PRIVADO_REGISTRADO', 'Salarios INDEC · privado registrado', 'Mano de obra', 'nivel', 'sueldo'],
   ['ripte', 'RIPTE', 'Mano de obra', 'nivel', 'salario remuneracion'],
+  // Sueldos
+  ['salarios:PUBLICO', 'Salarios INDEC · público', 'Sueldos', 'nivel', 'estado empleados publicos'],
+  ['salarios:NO_REGISTRADO', 'Salarios INDEC · no registrado', 'Sueldos', 'nivel', 'negro informal'],
+  ['smvm', 'Salario mínimo (SMVM)', 'Sueldos', 'nivel', 'vital movil sueldo'],
+  ['haber_minimo', 'Jubilación mínima (sin bono)', 'Sueldos', 'nivel', 'haber anses jubilado'],
+  ...SECTORES_SUELDO.map(([c, n]) => [`salario_sector:${c}`, `Sueldo promedio · ${n}`, 'Sueldos', 'nivel', 'salario empleados']),
   // Tasas
   ['badlar', 'BADLAR (bancos privados)', 'Tasas (% anual)', 'tasa', 'plazo fijo'],
   ['tamar', 'TAMAR', 'Tasas (% anual)', 'tasa', ''],
@@ -2409,6 +2482,7 @@ const CMP_EJEMPLOS = [
   { t: 'Cemento y UOCRA en dólares constantes', ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'uocra:OFICIAL'], aj: ['dolar:dolar_a3500', 'cpi_usa'], modo: 'evolucion' },
   { t: '¿Cuánto valdría hoy lo que costaba antes?', ver: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.'], aj: ['dolar:dolar_a3500'], modo: 'hoy' },
   { t: '¿UOCRA le gana a la inflación?', ver: ['uocra:OFICIAL', 'salarios:INDICE_TOTAL'], aj: ['ipc_nivel'], modo: 'evolucion' },
+  { t: '¿Qué sueldos le ganaron a la inflación?', ver: ['salario_sector:COMERCIO', 'salario_sector:CONSTRUCCION', 'smvm', 'haber_minimo'], aj: ['ipc_nivel'], modo: 'evolucion' },
   { t: 'Costo de construcción en dólares', ver: ['cac:COSTO_CONSTRUCCION'], aj: ['dolar:dolar_a3500'], modo: 'medida' },
   { t: '¿Cuántas bolsas de cemento vale una hora de oficial?', ver: ['uocra:OFICIAL'], aj: ['mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25'], modo: 'medida' },
   { t: 'Hierro, cemento y CAMARCO materiales', ver: ['mat:23|HIERRO Aº TORS.Ø 10-BR X 12MT.', 'mat:23|CEMENTO PORTLAND X 25 KG. (LOMA NEGRA)-25', 'cac:MATERIALES'], aj: [], modo: 'evolucion' },
@@ -2588,11 +2662,31 @@ function cmpAsOf(a, fecha) {
   return gap <= (a.mensual ? 2 : 7) ? r : null;
 }
 
-function cmpCorte(ultima, periodo) {
-  if (periodo === 'todo') return '0000';
-  const d = new Date(ultima.length === 7 ? `${ultima}-01T00:00:00` : `${ultima}T00:00:00`);
-  d.setFullYear(d.getFullYear() - parseInt(periodo, 10));
-  return d.toISOString().slice(0, ultima.length);
+const _finDeMes = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).toISOString().slice(0, 10);
+
+// EL TRAMO COMPARTIDO (Juan, 25/12/2026: «desde el inicio compartido y solo
+// hasta el último valor que tiene la que termina antes, luego proyectamos el
+// gráfico de la serie más larga punteada»). Antes cada serie se medía hasta SU
+// último dato: UOCRA a diciembre daba +48,6 % contra +16,4 % de construcción a
+// junio, y en los mismos 12 meses eran +36,2 % y +34,3 %.
+//
+// El período («1 año») se cuenta para atrás desde ese final compartido. Si hay
+// alguna mensual, los bordes son meses enteros: UOCRA fecha el día 1 y otras el
+// último, y son el mismo mes.
+function cmpTramo(filas, periodo) {
+  const mensual = filas.some(f => cmpEsMensual(f.pts.map(p => ({ fecha: p.k }))));
+  const borde = k => (mensual ? _finDeMes(k) : k);
+  const primero = filas.map(f => f.pts[0].k).sort().at(-1);
+  const ultimo = filas.map(f => f.pts.at(-1).k).sort()[0];
+  let corte = '0000';
+  if (periodo !== 'todo') {
+    corte = `${+ultimo.slice(0, 4) - parseInt(periodo, 10)}${ultimo.slice(4)}`;
+    if (corte.endsWith('02-29')) corte = `${corte.slice(0, 8)}28`;
+  }
+  const hoy = new Date().toLocaleDateString('sv-SE');
+  const fin = borde(ultimo) > hoy && ultimo <= hoy ? hoy : borde(ultimo);
+  const ini = borde(corte > primero ? corte : primero);
+  return { ini, fin, mensual, recortado: periodo !== 'todo' && primero > borde(corte) };
 }
 
 async function cargarComparar() {
@@ -2642,44 +2736,64 @@ async function cargarComparar() {
       }
       return { s, esTasa, pts, color: CMP_COLORES[i % CMP_COLORES.length] };
     });
-    const ultima = filas.flatMap(f => f.pts.map(p => p.k)).sort().at(-1);
-    if (!ultima) throw new Error('sin datos en común con los índices de ajuste');
-    const corte = cmpCorte(ultima, E.periodo);
     const prodHoy = hoyAj.reduce((x, a) => x * a.v, 1);
-    filas.forEach(f => { f.pts = f.pts.filter(p => p.k >= corte); });
     const conDatos = filas.filter(f => f.pts.length >= 2);
-    if (!conDatos.length) {
-      fraseEl.textContent = 'No hay datos de estas series en ese período con esos ajustes.';
-      estadoEl.textContent = ''; tablaWrap.hidden = true; dibujar(v.id, []); return;
-    }
+    const sinDatos = filas.filter(f => f.pts.length < 2);
+    const vacio = texto => {
+      fraseEl.textContent = texto;
+      estadoEl.textContent = ''; notaEl.textContent = ''; tablaWrap.hidden = true; dibujar(v.id, []);
+    };
+    if (!conDatos.length) return vacio('No hay datos de estas series con esos ajustes.');
+    const { ini, fin, mensual: porMes, recortado } = cmpTramo(conDatos, E.periodo);
+    if (ini >= fin) return vacio(`${_lista(conDatos.map(f => f.s.nombre))}: no tienen ningún período en común.`);
+
+    // El valor que regía en un borde: el último dato en o antes. Un sueldo o un
+    // índice que ese mes no cambió sigue vigente, así que se ajusta con el
+    // índice DEL BORDE; un precio de lista va siempre con el de su fecha.
+    const enBorde = (f, borde) => {
+      const p = f.pts.filter(x => x.k <= borde).at(-1);
+      if (!porMes || f.esTasa || f.s.id.startsWith('mat:') || p.k.slice(0, 7) === borde.slice(0, 7)) return p;
+      const rs = ajK.map(a => cmpAsOf(a, borde));
+      return rs.every(r => r && r.valor) ? { ...p, prod: rs.reduce((x, r) => x * r.valor, 1) } : p;
+    };
+    conDatos.forEach(f => {
+      f.ultimo = f.pts.at(-1);
+      f.p0 = enBorde(f, ini); f.pN = enBorde(f, fin);
+      const cola = f.pts.filter(p => p.k > fin);
+      const medio = f.pts.filter(p => p.k > ini && p.k <= fin);
+      // La línea llena llega hasta el borde aunque el último dato sea de antes.
+      if (conDatos.length > 1 && medio.at(-1)?.k !== fin) medio.push({ ...f.pN, k: fin });
+      f.pts = [{ ...f.p0, k: ini }, ...medio, ...cola];
+      f.sigue = cola.length > 0;
+    });
 
     const valorDe = (f, p) => {
       if (f.esTasa) return p.v;
       if (E.modo === 'hoy') return p.v * prodHoy / p.prod;
       if (E.modo === 'medida') return p.v / p.prod;
-      return (p.v / p.prod) / (f.pts[0].v / f.pts[0].prod) * 100;
+      return (p.v / p.prod) / (f.p0.v / f.p0.prod) * 100;
     };
     const series = conDatos.map(f => ({ label: f.s.nombre, puntos: f.pts.map(p => ({ fecha: p.k, valor: valorDe(f, p) })), color: f.color, tasa: f.esTasa }));
 
     // ── La frase de arriba ──
-    const d0 = _cfecha(conDatos.map(f => f.pts[0].k).sort()[0]), d1 = _cfecha(ultima);
+    const cuando = k => _cfecha(porMes ? k.slice(0, 7) : k), d0 = cuando(ini), d1 = cuando(fin);
     const ajTxt = sinAj ? '' : `, ajustado por ${_lista(nombresAj)}`;
     const verbo = x => (x >= 0 ? 'subió' : 'bajó');
     const niveles = conDatos.filter(f => !f.esTasa);
-    const real = f => ((f.pts.at(-1).v / f.pts.at(-1).prod) / (f.pts[0].v / f.pts[0].prod) - 1) * 100;
+    const real = f => ((f.pN.v / f.pN.prod) / (f.p0.v / f.p0.prod) - 1) * 100;
     let frase;
     if (E.modo === 'hoy' && niveles.length) {
       const hoyTxt = sinAj ? '' : ` (${hoyAj.map((a, i) => `${nombresAj[i]} al ${_cfecha(a.k)}`).join('; ')})`;
       frase = `A valores de hoy${hoyTxt}:<br>` + niveles.map(f => {
-        const p0 = f.pts[0], pN = f.pts.at(-1);
+        const { p0, pN } = f;
         const antes = p0.v * prodHoy / p0.prod, ahora = pN.v * prodHoy / pN.prod;
         return `• <b>${f.s.nombre}</b>: lo que el ${_cfecha(p0.k)} costaba ${_cnum(p0.v)} hoy serían <b>${_cnum(antes)}</b>; `
-          + `el último precio (${_cfecha(pN.k)}) llevado a hoy es ${_cnum(ahora)}, o sea ${_cpctAbs(real(f))} ${real(f) >= 0 ? 'más caro' : 'más barato'}.`;
+          + `el del ${_cfecha(pN.k)} llevado a hoy es ${_cnum(ahora)}, o sea ${_cpctAbs(real(f))} ${real(f) >= 0 ? 'más caro' : 'más barato'}.`;
       }).join('<br>');
     } else if (E.modo === 'medida' && niveles.length === 1 && aj.length === 1 && CMP_UNIDAD[niveles[0].s.id] && CMP_UNIDAD[aj[0].id]) {
       const f = niveles[0], ua = CMP_UNIDAD[f.s.id], ub = CMP_UNIDAD[aj[0].id];
-      const r0 = f.pts[0].v / f.pts[0].prod, r1 = f.pts.at(-1).v / f.pts.at(-1).prod;
-      frase = `Al ${_cfecha(f.pts.at(-1).k)}, <b>1 ${ua[0]}</b> vale <b>${_cnum(r1)} ${ub[1]}</b>. Al ${_cfecha(f.pts[0].k)} valía ${_cnum(r0)}: medida así, ${verbo(r1 - r0)} <b>${_cpctAbs((r1 / r0 - 1) * 100)}</b>.`;
+      const r0 = f.p0.v / f.p0.prod, r1 = f.pN.v / f.pN.prod;
+      frase = `Al ${_cfecha(f.pN.k)}, <b>1 ${ua[0]}</b> vale <b>${_cnum(r1)} ${ub[1]}</b>. Al ${_cfecha(f.p0.k)} valía ${_cnum(r0)}: medida así, ${verbo(r1 - r0)} <b>${_cpctAbs((r1 / r0 - 1) * 100)}</b>.`;
     } else {
       frase = `Del ${d0} al ${d1}${ajTxt}: ` + _lista(niveles.map(f => `<b>${f.s.nombre}</b> ${verbo(real(f))} <b>${_cpctAbs(real(f))}</b>`)) + '.';
       if (niveles.length >= 2) {
@@ -2689,11 +2803,11 @@ async function cargarComparar() {
         frase += dif < 0.5 ? ' Quedaron prácticamente <b>empatadas</b>.' : ` <b>${g.s.nombre}</b> quedó ${_cpctAbs(dif)} por encima de ${p.s.nombre}.`;
       }
     }
-    // Una serie que corta mucho antes que las otras no se compara en el mismo
-    // período: se dice, para no leer «del 2024 al 2026» donde hay 2024 nomás.
-    const ultimaMs = new Date(ultima);
-    const viejas = conDatos.filter(f => (ultimaMs - new Date(f.pts.at(-1).k)) / 864e5 > 60);
-    if (viejas.length) frase += `<br><span class="aviso">⚠ ${_lista(viejas.map(f => `${f.s.nombre} llega solo hasta ${_cfecha(f.pts.at(-1).k)}`))}: no hay precios más nuevos.</span>`;
+    // Qué serie puso los bordes: se dice, para saber por qué no llega a hoy.
+    const siguen = conDatos.filter(f => f.sigue), cortan = conDatos.filter(f => !f.sigue);
+    if (siguen.length) frase += `<br><span class="aviso">Se compara hasta ${d1} porque ${_lista(cortan.map(f => f.s.nombre))} no ${cortan.length > 1 ? 'tienen' : 'tiene'} datos más nuevos. Lo punteado es lo que siguió ${_lista(siguen.map(f => f.s.nombre))}, y no entra en los porcentajes.</span>`;
+    if (recortado) frase += `<br><span class="aviso">Arranca en ${d0} porque antes no hay datos de todas.</span>`;
+    if (sinDatos.length) frase += `<br><span class="aviso">⚠ Sin datos con esos ajustes: ${_lista(sinDatos.map(f => f.s.nombre))}.</span>`;
     const tasas = conDatos.filter(f => f.esTasa);
     if (tasas.length) frase += `<br><span class="nota">${_lista(tasas.map(f => f.s.nombre))} ${tasas.length > 1 ? 'son tasas o puntos' : 'es una tasa o va en puntos'}: no se ajusta y va en su unidad, en el eje de la derecha.</span>`;
     fraseEl.innerHTML = frase;
@@ -2705,6 +2819,8 @@ async function cargarComparar() {
       ch.data.datasets.forEach((d, i) => {
         d.borderColor = series[i].color;
         if (series[i].tasa) { d.yAxisID = 'y2'; d.borderDash = [5, 4]; }
+        // Después del tramo compartido la línea sigue, punteada.
+        d.segment = { borderDash: c => (ch.data.labels[c.p1DataIndex] > fin ? [2, 4] : undefined) };
       });
       ch.options.scales.y = { ticks: { callback: x => _cnum(x, E.modo === 'evolucion' ? 0 : undefined) },
         title: { display: true, text: E.modo === 'evolucion' ? 'Base 100 = principio del período' : E.modo === 'hoy' ? (sinAj ? 'Valores nominales' : 'A valores de hoy') : `Dividido por ${_lista(nombresAj)}` } };
@@ -2714,16 +2830,16 @@ async function cargarComparar() {
 
     // ── Tabla ──
     tablaWrap.hidden = false;
-    document.getElementById('cmp-thead').innerHTML = `<tr><th>Serie</th><th>Desde</th><th>Valor entonces</th><th>Último</th><th>Valor último</th><th>Variación nominal</th>${sinAj ? '' : '<th>Variación ajustada</th>'}<th>Llega hasta</th></tr>`;
+    document.getElementById('cmp-thead').innerHTML = `<tr><th>Serie</th><th>Desde</th><th>Valor</th><th>Hasta</th><th>Valor</th><th>Variación nominal</th>${sinAj ? '' : '<th>Variación ajustada</th>'}<th>Último publicado</th></tr>`;
     document.getElementById('cmp-tbody').innerHTML = conDatos.map((f, i) => {
-      const p0 = f.pts[0], pN = f.pts.at(-1);
+      const { p0, pN } = f;
       const nom = f.esTasa ? null : (pN.v / p0.v - 1) * 100;
-      const crudo = datosVer[E.ver.indexOf(f.s.id)];
+      const crudo = datosVer[E.ver.indexOf(f.s.id)].at(-1);
       return `<tr><td><span class="muestra" style="background:${f.color}"></span>${f.s.nombre}</td>
         <td>${_cfecha(p0.k)}</td><td>${_cnum(p0.v)}</td><td>${_cfecha(pN.k)}</td><td>${_cnum(pN.v)}</td>
         ${nom === null ? `<td>${_cnum(pN.v - p0.v, 1)} pts</td>` : celdaPct(nom)}
         ${sinAj ? '' : (f.esTasa ? '<td>—</td>' : celdaPct(real(f)))}
-        <td>${_cfecha(crudo.at(-1).fecha)}</td></tr>`;
+        <td>${_cnum(crudo.valor)} · ${_cfecha(crudo.fecha)}</td></tr>`;
     }).join('');
 
     notaEl.textContent = (sinAj
@@ -2731,7 +2847,7 @@ async function cargarComparar() {
       : `Cada valor se divide por ${_lista(nombresAj)} de esa fecha${aj.length > 1 ? ' (por todos a la vez)' : ''}.`
         + (E.modo === 'hoy' ? ' «A valores de hoy» lo vuelve a multiplicar por el valor de hoy de esos mismos índices.' : ''))
       + (mensual ? ' Cada valor va con el índice de su fecha; los índices mensuales, con el de su mes (si todavía no publicó, el anterior).' : '')
-      + ([...ver, ...aj].some(s => s.id.startsWith('mat:')) ? ' Materiales: precio de lista del proveedor, sin IVA (el job que lee la lista le saca el IVA). Mirá «Llega hasta»: un material sin lista nueva queda en su último precio.' : '');
+      + ([...ver, ...aj].some(s => s.id.startsWith('mat:')) ? ' Materiales: precio de lista del proveedor, sin IVA (el job que lee la lista le saca el IVA). Mirá «Último publicado»: un material sin lista nueva queda en su último precio.' : '');
     estadoEl.textContent = `${conDatos.reduce((n, f) => n + f.pts.length, 0).toLocaleString('es-AR')} datos`;
   } catch (err) {
     fraseEl.textContent = '';
@@ -2758,7 +2874,7 @@ const GRUPOS = [
   { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'materiales'],
     ayuda: 'Índices del costo de la construcción y los precios reales de nuestros proveedores.' },
   { id: 'g-manoobra', nombre: 'Mano de obra', hijos: ['uocra', 'manoobra', 'salarios', 'ripte'],
-    ayuda: 'Jornales UOCRA, la hora con cargas sociales y los índices de salarios.' },
+    ayuda: 'Jornales UOCRA, la hora con cargas sociales, los sueldos por sector, el salario mínimo y la jubilación mínima.' },
   { id: 'g-tasas', nombre: 'Tasas', hijos: ['financiamiento', 'certificados', 'mora'],
     ayuda: 'Cuánto cuesta la plata: tasas del mercado, descuento de certificados y mora.' },
   { id: 'g-calculos', nombre: 'Calculadoras', hijos: ['obra', 'redet'],
@@ -2768,7 +2884,7 @@ const SUBNOMBRE = {
   dolar: 'Todos los dólares', dolaroficial: 'Oficial · A3500 y Nación',
   ipc: 'IPC (INDEC)', rem: 'Lo que se espera (REM)',
   apymeco: 'Índices (APYMECO)', materiales: 'Precios de proveedores',
-  uocra: 'UOCRA', manoobra: 'Hora con cargas', salarios: 'Salarios INDEC', ripte: 'RIPTE',
+  uocra: 'UOCRA', manoobra: 'Hora con cargas', salarios: 'Salarios por sector', ripte: 'RIPTE',
   financiamiento: 'Tasas del mercado', certificados: 'Descuento de certificados', mora: 'Mora',
   obra: 'Cálculo de obra', redet: 'Redeterminación',
 };

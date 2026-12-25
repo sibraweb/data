@@ -58,6 +58,10 @@ mismos índices»*.
   - Arriba, una frase dice quién subió cuánto. Abajo, una tabla con la
     variación nominal y la ajustada, y hasta cuándo llega cada serie. El link
     (`#comparar?v=…&a=…`) guarda la comparación armada.
+  - **Tramo compartido** (Juan, 25/12/2026): todas las series se miden desde el
+    inicio que comparten hasta el último dato de la que termina antes. Lo que
+    sigue de las otras se dibuja punteado y no entra en los porcentajes. El
+    período («1 año») se cuenta desde ese final (`cmpTramo` en `index.html`).
   - Cada precio se divide por el índice de **su** fecha (no el de fin de mes);
     los índices mensuales, por el de su mes. Las tasas no se ajustan: van en
     su unidad, en el eje derecho.
@@ -80,7 +84,8 @@ mismos índices»*.
 | Mercado | CAUCION 1/7/14/30 d (2024), RIESGO_PAIS (1999), MERVAL (1996) | ver abajo | Sí |
 | MAV | CHEQUES (3), PAGARES (7, con DL y USD) | 2025 → **18/09** | Sí, parado |
 | Construcción | CAC (2011), CAMARCO_VIAL con y sin GF (2001), APYMECO (2015), ICC CABA/Bs As/Córdoba/Santa Fe (2013-2016) | → 10/2026 (vial 08/2026) | Sí |
-| Mano de obra | UOCRA 5 categorías (2016) + no remunerativos, SALARIOS INDEC (2015), RIPTE (1994), SMVM (2010) | → 11/2026 | **SMVM no** |
+| Mano de obra | UOCRA 5 categorías (2016) + no remunerativos, SALARIOS INDEC (2015), RIPTE (1994), SMVM (1995) | → 11/2026 | Sí |
+| Sueldos (24/12/2026) | SALARIO_SECTOR (15 ramas, sin estacionalidad) y SALARIO_SECTOR_BRUTO (como se pagó), HABER_MINIMO; todas desde 1995, de datos.gob.ar | sectores → 06/2026, haber → 10/2026 | Sí (Mano de obra › Salarios por sector, y Comparar); el bruto no |
 | Otros | INDICE_FACPCE (1993 → 09/2026) | | **No: ni pantalla ni código** |
 
 Tablas aparte: `indec_op_*` (436 índices por insumo de obra pública, 57 mil
@@ -107,7 +112,7 @@ valores y 64 mil revisiones), `rem_forecast` y `rem_publicaciones`,
 > Conviene que mire cada columna.
 
 **En la base y sin pantalla:** INDICE_FACPCE (405 meses; no lo usa ningún
-archivo), CERT_BNA_IND_* (los índices del descuento de certificados), SMVM y
+archivo), CERT_BNA_IND_* (los índices del descuento de certificados) y
 los pagarés en dólares (DL y USD).
 
 **Fuera de la base (CSV en Drive, por decisión del 13/09):** las cargas

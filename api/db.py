@@ -103,6 +103,7 @@ def frescura() -> list[dict]:
         "diaria": 5,       # habiles + fin de semana largo
         "mensual": 50,     # sale con un mes de rezago
         "trimestral": 130,
+        "semestral": 230,  # sueldos por sector: salen con ~6 meses de atraso
     }
     CADENCIA = {
         # diarias: bancarias, dolar, indices de mercado
@@ -115,6 +116,8 @@ def frescura() -> list[dict]:
         "ADELANTOS_GRANDES": "diaria", "PRESTAMOS_PERSONALES": "diaria",
         "BNA_TASAS": "diaria", "CERT_BNA_TNA_GRANDES": "diaria", "CERT_BNA_TNA_MIPYME": "diaria",
         "CERT_BNA_IND_GRANDES": "diaria", "CERT_BNA_IND_MIPYME": "diaria",
+        "SALARIO_SECTOR": "semestral", "SALARIO_SECTOR_BRUTO": "semestral",
+        "HABER_MINIMO": "trimestral",
     }
     cx = _conectar()
     try:

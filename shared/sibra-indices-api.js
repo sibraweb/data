@@ -15,6 +15,9 @@
 const SbIndices = (() => {
 
   // ── Config espejada de api/server.py:61-160 ──────────────────────────────
+  // Sectores de scrapers/salarios_sector.py (SECTORES), en el mismo orden.
+  const SECTORES = ['TOTAL', 'COMERCIO', 'CONSTRUCCION', 'INDUSTRIA', 'TRANSPORTE', 'HOTELES_RESTAURANTES', 'ENSENANZA', 'SALUD',
+    'FINANCIERO', 'INMOBILIARIO_EMPRESAS', 'SERVICIOS_PERSONALES', 'ELECTRICIDAD_GAS_AGUA', 'AGRO', 'MINERIA_PETROLEO', 'PESCA'];
   const SERIES = {
     cer: ['CER', 'VALOR'], uva: ['UVA', 'VALOR'], uvi: ['UVI', 'VALOR'], icl: ['ICL', 'VALOR'],
     inflacion_indec: ['INFLACION_INDEC', 'VALOR'],
@@ -30,6 +33,7 @@ const SbIndices = (() => {
     ripte: ['RIPTE', 'RIPTE'], uocra: ['UOCRA', 'OFICIAL'],
     construccion: ['CONSTRUCCION', 'INDICE_GENERAL'], cac: ['CAC', 'COSTO_CONSTRUCCION'],
     salarios: ['SALARIOS', 'INDICE_TOTAL'],
+    smvm: ['SMVM', 'VALOR'], haber_minimo: ['HABER_MINIMO', 'VALOR'], salario_sector: ['SALARIO_SECTOR', 'TOTAL'],
     icc_caba: ['ICC_CABA', 'GENERAL'], icc_buenos_aires: ['ICC_BUENOS_AIRES', 'GENERAL'],
     icc_cordoba: ['ICC_CORDOBA', 'GENERAL'], icc_santa_fe: ['ICC_SANTA_FE', 'GENERAL'],
   };
@@ -43,6 +47,7 @@ const SbIndices = (() => {
     cac: ['COSTO_CONSTRUCCION', 'MATERIALES', 'MANO_DE_OBRA'],
     uocra: ['OFICIAL_ESPECIALIZADO', 'OFICIAL', 'MEDIO_OFICIAL', 'AYUDANTE', 'SERENO'],
     salarios: ['PRIVADO_REGISTRADO', 'PUBLICO', 'TOTAL_REGISTRADO', 'NO_REGISTRADO', 'INDICE_TOTAL'],
+    salario_sector: SECTORES, salario_sector_bruto: SECTORES,
     icc_caba: ['GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'GASTOS'],
     icc_buenos_aires: ['GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'GASTOS'],
     icc_cordoba: ['GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'GASTOS'],
@@ -57,6 +62,7 @@ const SbIndices = (() => {
   };
   const MULTI_TAB = {
     construccion: 'APYMECO', apymeco: 'APYMECO', camarco_vial: 'CAMARCO_VIAL', cac: 'CAC', uocra: 'UOCRA', salarios: 'SALARIOS',
+    salario_sector: 'SALARIO_SECTOR', salario_sector_bruto: 'SALARIO_SECTOR_BRUTO',
     icc_caba: 'ICC_CABA', icc_buenos_aires: 'ICC_BUENOS_AIRES', icc_cordoba: 'ICC_CORDOBA',
     icc_santa_fe: 'ICC_SANTA_FE', caucion: 'CAUCION', bna_tasas: 'BNA_TASAS',
     cheques: 'CHEQUES', pagares: 'PAGARES',
@@ -84,7 +90,7 @@ const SbIndices = (() => {
   const SIMPLES = new Set(['CER', 'UVA', 'UVI', 'ICL', 'INFLACION_INDEC', 'BADLAR', 'TAMAR',
     'BAIBAR', 'DEPOSITOS_30D', 'ADELANTOS_CTA_CTE', 'PRESTAMOS_PERSONALES', 'TIM',
     'RIESGO_PAIS', 'MERVAL', 'CERT_BNA_TNA_GRANDES', 'CERT_BNA_TNA_MIPYME',
-    'USO_JUSTICIA', 'TM20', 'ADELANTOS_GRANDES', 'CPI_USA']);
+    'USO_JUSTICIA', 'TM20', 'ADELANTOS_GRANDES', 'CPI_USA', 'SMVM', 'HABER_MINIMO']);
 
   const RESUMEN_SERIES = [
     ['UOCRA Oficial', 'uocra'], ['RIPTE', 'ripte'], ['Dólar oficial', 'dolar:dolar_oficial'],

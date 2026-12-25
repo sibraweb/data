@@ -56,7 +56,7 @@ from resumen import resumen_serie
 from resumen import variacion as calcular_variacion
 from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, cauciones, cpi_usa,
                       dolares, icc, indec_obra_publica, investing, mav, ripte,
-                      salarios, smvm, tim, uocra, yahoo)
+                      salarios, salarios_sector, smvm, tim, uocra, yahoo)
 
 load_dotenv()
 
@@ -121,6 +121,10 @@ SERIES = {
     # Inflación de EE.UU. (CPI-U, BLS), para ajustar por dólar Y por la
     # pérdida de poder de compra del dólar. Juan, 05/12/2026.
     "cpi_usa": {"tab": "CPI_USA", "fecha_col": "FECHA", "valor_col": "VALOR"},
+    # Sueldos (Juan, 24/12/2026): ver scrapers/salarios_sector.py.
+    "smvm": {"tab": "SMVM", "fecha_col": "FECHA", "valor_col": "VALOR"},
+    "haber_minimo": {"tab": "HABER_MINIMO", "fecha_col": "FECHA", "valor_col": "VALOR"},
+    "salario_sector": {"tab": "SALARIO_SECTOR", "fecha_col": "FECHA", "valor_col": "TOTAL"},
 }
 
 # Series BCRA simples ("fecha"/"valor") que se vuelcan 1:1 a su propia hoja,
@@ -225,6 +229,12 @@ SERIES_MULTI_COLUMNA = {
               "columnas": ["OFICIAL_ESPECIALIZADO", "OFICIAL", "MEDIO_OFICIAL", "AYUDANTE", "SERENO"]},
     "salarios": {"tab": "SALARIOS", "fecha_col": "FECHA",
                  "columnas": ["PRIVADO_REGISTRADO", "PUBLICO", "TOTAL_REGISTRADO", "NO_REGISTRADO", "INDICE_TOTAL"]},
+    # Sueldo promedio por sector: sin estacionalidad, y el bruto tal como se
+    # pagó (con el aguinaldo en junio y diciembre).
+    "salario_sector": {"tab": "SALARIO_SECTOR", "fecha_col": "FECHA",
+                       "columnas": list(salarios_sector.SECTORES)},
+    "salario_sector_bruto": {"tab": "SALARIO_SECTOR_BRUTO", "fecha_col": "FECHA",
+                             "columnas": list(salarios_sector.SECTORES)},
     "icc_caba": {"tab": "ICC_CABA", "fecha_col": "FECHA",
                  "columnas": ["GENERAL", "MATERIALES", "MANO_DE_OBRA", "GASTOS"]},
     "icc_buenos_aires": {"tab": "ICC_BUENOS_AIRES", "fecha_col": "FECHA",
@@ -336,12 +346,15 @@ SERIES_SIMPLES_SUPABASE = {
     # escribía en la Sheet vieja y la base se quedó en 09/09-10/09.
     "USO_JUSTICIA", "TM20", "ADELANTOS_GRANDES",
     "CPI_USA",
+    # ⚠ SMVM estaba en ANCHAS y se guarda y se lee como simple (columna «_»): el
+    # job semanal escribía en la Sheet vieja y la serie no se podía leer.
+    "SMVM", "HABER_MINIMO",
 }
 SERIES_ANCHAS_SUPABASE = {
     "DOLAR", "UOCRA", "APYMECO", "CAC", "SALARIOS",
     "ICC_CABA", "ICC_BUENOS_AIRES", "ICC_CORDOBA", "ICC_SANTA_FE",
     "RIPTE", "CAUCION", "CHEQUES", "PAGARES",
-    "SMVM", "CAMARCO_VIAL", "BNA_TASAS",
+    "CAMARCO_VIAL", "BNA_TASAS", "SALARIO_SECTOR", "SALARIO_SECTOR_BRUTO",
 }
 SERIES_EN_SUPABASE = SERIES_SIMPLES_SUPABASE | SERIES_ANCHAS_SUPABASE
 REM_EN_SUPABASE = True
@@ -1871,6 +1884,28 @@ def refrescar_smvm():
         # se dice, no se traga: la fuente tiene un typo real («2109»)
         print(f"[scheduler] SMVM ⚠ filas ilegibles: {list(smvm.NO_LEIDAS)[:4]}")
     print(f"[scheduler] SMVM +{n} filas")
+    # Las dos páginas de arriba dejan huecos (septiembre de 2026: el histórico
+    # terminaba en agosto y la oficial arrancaba en octubre). datos.gob.ar lo da
+    # mes por mes; va DESPUÉS para que, si no coinciden, quede la de arriba.
+    try:
+        n2 = _guardar_simple("SMVM", salarios_sector.fetch_smvm(_desde_de("SMVM")))
+        print(f"[scheduler] SMVM +{n2} meses de datos.gob.ar")
+    except Exception as e:
+        print(f"[scheduler] SMVM: no pude completar con datos.gob.ar ({type(e).__name__}: {e})")
+
+
+def refrescar_salarios_sector():
+    """Sueldo promedio por sector: solo los meses nuevos, sin pisar lo cargado
+    (Juan, 25/12/2026: «no pisemos en actualizaciones, consume cómputo sin sentido»)."""
+    for tab, se in (("SALARIO_SECTOR", True), ("SALARIO_SECTOR_BRUTO", False)):
+        filas = salarios_sector.fetch_sectores(sin_estacionalidad=se, desde=_desde_de(tab))
+        n = _guardar_ancha(tab, list(salarios_sector.SECTORES), filas)
+        print(f"[scheduler] {tab} +{n} valores")
+
+
+def refrescar_haber_minimo():
+    n = _guardar_simple("HABER_MINIMO", salarios_sector.fetch_haber_minimo(_desde_de("HABER_MINIMO")))
+    print(f"[scheduler] HABER_MINIMO +{n} meses")
 
 
 def refrescar_rem():
@@ -1989,6 +2024,8 @@ FUENTES_MANUALES = {
     "mav": refrescar_mav,
     "ripte": refrescar_ripte,
     "smvm": refrescar_smvm,
+    "salarios_sector": refrescar_salarios_sector,
+    "haber_minimo": refrescar_haber_minimo,
     "rem": refrescar_rem,
     "tim": refrescar_tim,
     "riesgo_pais": refrescar_riesgo_pais,
@@ -2036,6 +2073,8 @@ _SERIE_DE_FUENTE = {
     "merval": ("MERVAL", "_"), "tim": ("TIM", "_"),
     "bna_tasas": ("BNA_TASAS", "DESCUBIERTO_NO_SOLICITADO"),
     "certificados": ("CERT_BNA_TNA_GRANDES", "_"),
+    "smvm": ("SMVM", "_"), "haber_minimo": ("HABER_MINIMO", "_"),
+    "salarios_sector": ("SALARIO_SECTOR", "TOTAL"),
 }
 
 
@@ -2101,6 +2140,8 @@ def iniciar_scheduler():
     # Semanal — publicación irregular, no vale la pena scrapear más seguido
     sched.add_job(refrescar_ripte, "interval", days=7)
     sched.add_job(refrescar_smvm, "interval", days=7)
+    sched.add_job(refrescar_salarios_sector, "interval", days=7)
+    sched.add_job(refrescar_haber_minimo, "interval", days=7)
     sched.add_job(refrescar_rem, "interval", days=7)
     sched.add_job(refrescar_uocra, "interval", days=7)
     sched.add_job(refrescar_salarios, "interval", days=7)

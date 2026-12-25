@@ -69,12 +69,14 @@ def _en_base(serie):
 # (etiqueta, serie en la base, callable que trae la serie)
 def _fuentes():
     from scrapers import (argentinadatos, bcra, cauciones, dolares, icc,
-                          ripte, salarios, smvm, tim, uocra)
+                          ripte, salarios, salarios_sector, smvm, tim, uocra)
     return [
         ("RIPTE",       "RIPTE",       ripte.fetch_serie),
         ("SMVM",        "SMVM",        smvm.fetch_serie),
         ("UOCRA",       "UOCRA",       lambda: uocra.fetch_uocra(releer=True)),
         ("SALARIOS",    "SALARIOS",    salarios.fetch_salarios),
+        ("SUELDO SECTOR", "SALARIO_SECTOR", salarios_sector.fetch_sectores),
+        ("HABER MINIMO", "HABER_MINIMO", salarios_sector.fetch_haber_minimo),
         ("TIM",         "TIM",         tim.fetch_tim),
         ("RIESGO_PAIS", "RIESGO_PAIS", argentinadatos.fetch_riesgo_pais),
         ("CER",         "CER",         bcra.fetch_cer),
