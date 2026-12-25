@@ -109,6 +109,22 @@
   }
   .campo button:hover { opacity: 0.85; }
 
+  /* Subir la planilla de DPO: ventana emergente (25/12/2026) */
+  dialog.dpo-dlg { border: 0; border-radius: 10px; padding: 0; width: min(560px, 94vw); box-shadow: 0 12px 40px rgba(0,0,0,0.25); }
+  dialog.dpo-dlg::backdrop { background: rgba(0,0,0,0.35); }
+  .dpo-dlg header { background: var(--white); color: var(--ink); position: static; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 2px solid var(--red); }
+  .dpo-dlg header h3 { color: var(--ink); margin: 0; font-size: 16px; border: 0; padding: 0; }
+  .dpo-dlg .cuerpo { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+  .dpo-dlg .pie { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--gray-300); }
+  .dpo-dlg button { padding: 9px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--gray-300); background: var(--white); color: var(--ink); }
+  .dpo-dlg button.primario { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+  .dpo-dlg button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .dpo-dlg .cerrar { border: 0; font-size: 20px; padding: 2px 8px; }
+  .dpo-res { background: var(--gray-100); border-radius: 6px; padding: 10px 12px; line-height: 1.5; }
+  .dpo-res.bien { border-left: 4px solid #1a7f37; }
+  .dpo-res.mal { border-left: 4px solid #cf222e; }
+  .dpo-res ul { margin: 6px 0 0; padding-left: 18px; }
+  .campo button.btn-dpo { padding: 9px 14px; border-radius: 6px; border: 1px solid #1a7f37; background: var(--white); color: #1a7f37; font-weight: 600; font-size: 13px; cursor: pointer; }
   .chart-box { background: var(--white); border-radius: 8px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); height: 380px; }
   .estado { font-size: 13px; color: var(--gray-700); margin: 8px 0; }
   .error { color: var(--red); }
@@ -2364,7 +2380,25 @@ function htmlBuscador(v) {
         <div class="campo"><label for="op-fuente">Fuente</label>
           <select id="op-fuente"><option value="">INDEC y DPO</option><option value="indec">INDEC</option><option value="dpo">DPO Corrientes</option></select></div>
         <div class="campo"><label for="op-grupo">Tipo</label><select id="op-grupo"><option value="">Todos</option></select></div>
+        <div class="campo" id="dpo-subir-campo" ${MODO_SB ? 'hidden' : ''} style="margin-left:auto">
+          <button type="button" class="btn-dpo" id="dpo-subir">⬆ Subir la planilla de DPO</button></div>
       </div>
+      <dialog class="dpo-dlg" id="dpo-dlg">
+        <header><h3>Subir la planilla de DPO</h3><button type="button" class="cerrar" id="dpo-cerrar" aria-label="Cerrar">×</button></header>
+        <div class="cuerpo">
+          <p class="nota" style="margin:0">El .xls que manda DPO (Departamento de Insumos y Costos). Trae toda la historia:
+            entra lo que la base no tiene y lo que DPO corrigió. Si la misma planilla ya se cargó, no se carga de nuevo.
+            También entra sola si llega o se reenvía a web.sibra.</p>
+          <div class="campo"><label for="dpo-archivo">Archivo</label><input type="file" id="dpo-archivo" accept=".xls,application/vnd.ms-excel"></div>
+          <div class="campo"><label for="dpo-foto">Fecha de la planilla (cuándo la mandó DPO)</label><input type="date" id="dpo-foto"></div>
+          <div class="dpo-res" id="dpo-res" hidden></div>
+        </div>
+        <div class="pie">
+          <button type="button" id="dpo-cancelar">Cancelar</button>
+          <button type="button" id="dpo-revisar">Revisar</button>
+          <button type="button" class="primario" id="dpo-cargar" disabled>Cargar</button>
+        </div>
+      </dialog>
       <div class="estado" id="estado-${v.id}"></div>
       <div class="tabla-wrap" style="max-height:340px;overflow:auto"><table class="tabla-resumen">
         <thead><tr><th>Descripción</th><th>Fuente</th><th>Tipo</th><th>Código</th><th>Último valor</th><th>Mes</th></tr></thead>
@@ -2413,11 +2447,87 @@ async function cargarBuscador() {
   document.getElementById('op-grupo').onchange = opBuscar;
   document.getElementById('op-fuente').onchange = () => { grupos(); opBuscar(); };
   ['op-desde', 'op-hasta', 'op-monto'].forEach(id => { document.getElementById(id).oninput = opCalcular; });
+  dpoPreparar();
   document.getElementById('op-tbody').onclick = e => {
     const b = e.target.closest('button[data-i]');
     if (b) opElegir(_opCatalogo[+b.dataset.i]);
   };
   opBuscar();
+}
+
+// ── Subir la planilla de DPO (Juan, 24/12/2026: «nos mandan y voy a tener que
+// subir, o envío a web.sibra»). Dos pasos: Revisar (lee y dice qué entraría,
+// sin escribir) y Cargar. El correo lo hace el job dpo_correo con la misma
+// lógica (api/dpo_planillas.py). Solo con el server de índices: la página
+// publicada (Supabase directo) no escribe.
+let _dpoRevisada = null;
+function dpoPreparar() {
+  const $ = id => document.getElementById(id);
+  const dlg = $('dpo-dlg');
+  if (!dlg || !$('dpo-subir')) return;
+  $('dpo-subir-campo').hidden = MODO_SB;   // la página publicada no escribe
+  const limpiar = () => { _dpoRevisada = null; $('dpo-cargar').disabled = true; $('dpo-res').hidden = true; };
+  $('dpo-subir').onclick = () => {
+    limpiar(); $('dpo-archivo').value = '';
+    $('dpo-foto').value = new Date().toISOString().slice(0, 10);
+    dlg.showModal();
+  };
+  $('dpo-cerrar').onclick = $('dpo-cancelar').onclick = () => dlg.close();
+  $('dpo-archivo').onchange = limpiar;
+  $('dpo-foto').onchange = limpiar;
+  $('dpo-revisar').onclick = async () => {
+    const f = $('dpo-archivo').files[0];
+    if (!f) { dpoMostrar({ estado: 'error', mensaje: 'Elegí el archivo.' }); return; }
+    const fd = new FormData(); fd.append('archivo', f); fd.append('foto', $('dpo-foto').value);
+    $('dpo-revisar').disabled = true;
+    dpoMostrar({ estado: 'leyendo' });
+    try {
+      const r = await fetch(`${API}/api/obra-publica/dpo/revisar`, { method: 'POST', body: fd });
+      const d = await r.json();
+      dpoMostrar(d);
+      if (d.estado === 'simulada') { _dpoRevisada = d; $('dpo-cargar').disabled = !(d.nuevos || d.corregidos || (d.cambiadas || []).length); }
+    } catch (e) { dpoMostrar({ estado: 'error', mensaje: `No se pudo hablar con el server de índices (${e.message}).` }); }
+    $('dpo-revisar').disabled = false;
+  };
+  $('dpo-cargar').onclick = async () => {
+    if (!_dpoRevisada) return;
+    const aceptar = [...document.querySelectorAll('#dpo-res input[data-aceptar]:checked')].map(x => x.dataset.aceptar);
+    $('dpo-cargar').disabled = true;
+    dpoMostrar({ estado: 'leyendo', mensaje: 'Cargando…' });
+    try {
+      const r = await fetch(`${API}/api/obra-publica/dpo/cargar`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sha: _dpoRevisada.sha, foto: _dpoRevisada.foto, aceptar }) });
+      const d = await r.json();
+      dpoMostrar(d);
+      _dpoRevisada = null;
+      if (d.estado === 'cargada') { _opCatalogo = null; cargarBuscador(); }
+    } catch (e) { dpoMostrar({ estado: 'error', mensaje: `No se pudo cargar (${e.message}).` }); }
+  };
+}
+
+function dpoMostrar(d) {
+  const el = document.getElementById('dpo-res');
+  el.hidden = false;
+  el.className = 'dpo-res' + (d.estado === 'error' ? ' mal' : d.estado === 'cargada' || d.estado === 'simulada' ? ' bien' : '');
+  if (d.estado === 'leyendo') { el.textContent = d.mensaje || 'Leyendo la planilla…'; return; }
+  if (d.estado === 'error' || d.estado === 'ya_cargada') { el.innerHTML = _opEsc(d.mensaje || 'Algo falló.'); return; }
+  const n = x => Number(x || 0).toLocaleString('es-AR');
+  const res = Object.entries(d.resumen || {}).map(([g, x]) =>
+    `<li>${OP_GRUPOS[g] || g}: ${n(x.codigos)} códigos, ${x.desde} a ${x.hasta}</li>`).join('');
+  const meses = d.meses_nuevos || [];
+  const titulo = d.estado === 'cargada' ? '✓ Cargada' : 'Lo que entraría';
+  let h = `<strong>${titulo}</strong><ul>${res}
+    <li><strong>${n(d.nuevos)}</strong> valores nuevos${meses.length ? ` (${meses.length === 1 ? meses[0] : `${meses[0]} a ${meses[meses.length - 1]}`})` : ''}</li>
+    <li>${n(d.corregidos)} corregidos por DPO hacia atrás</li></ul>`;
+  if (d.estado === 'simulada' && !d.nuevos && !d.corregidos && !(d.cambiadas || []).length)
+    h += '<p style="margin:6px 0 0">La base ya tiene todo lo de esta planilla: no hay nada para cargar.</p>';
+  if ((d.cambiadas || []).length) {
+    h += `<p style="margin:8px 0 0">⚠ Estos códigos cambiaron de trabajo. No se cargan salvo que los marques (pisaría la serie vieja):</p><ul>`
+      + d.cambiadas.map(c => `<li><label><input type="checkbox" data-aceptar="${_opEsc(c.codigo)}" ${d.estado === 'cargada' ? 'disabled' : ''}>
+         ${_opEsc(c.codigo)}: «${_opEsc(c.antes)}» → «${_opEsc(c.descripcion)}»</label></li>`).join('') + '</ul>';
+  }
+  if ((d.avisos || []).length) h += '<p style="margin:8px 0 0">Avisos de la lectura:</p><ul>' + d.avisos.slice(0, 8).map(a => `<li>${_opEsc(a)}</li>`).join('') + '</ul>';
+  el.innerHTML = h;
 }
 
 function opBuscar() {

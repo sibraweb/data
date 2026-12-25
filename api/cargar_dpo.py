@@ -89,7 +89,28 @@ def descripciones_cambiadas(cur, conceptos: list[dict]) -> list[dict]:
     return out
 
 
-def guardar(filas: list[dict], foto: str, aceptar: set[str]) -> dict:
+def conceptos_a_escribir(cur, conceptos: list[dict]) -> list[dict]:
+    """Solo los códigos nuevos o con descripción, unidad o rubro distintos: la
+    misma planilla cargada dos veces no toca nada (ni la foto)."""
+    cur.execute("SELECT grupo, codigo, descripcion, unidad, rubro FROM dpo_conceptos")
+    previo = {(r["grupo"], r["codigo"]): (r["descripcion"], r["unidad"] or "", r["rubro"] or "")
+              for r in cur.fetchall()}
+    return [c for c in conceptos
+            if previo.get((c["grupo"], c["codigo"])) != (c["descripcion"], c["unidad"] or "", c["rubro"] or "")]
+
+
+def guardar(filas: list[dict], foto: str, aceptar: set[str], escribir: bool = True,
+            solo_nuevos: bool = False) -> dict:
+    """Deja la base igual a la planilla escribiendo solo lo que cambió.
+
+    `escribir=False` = SIMULADO: lee la base, cuenta lo que entraría y no
+    escribe nada (la ventana lo muestra antes de confirmar; el job de correo
+    lo usa con --simulado).
+    `solo_nuevos=True` = solo entran los meses que la base no tiene; lo que la
+    planilla corrige hacia atrás queda RETENIDO y se avisa. Lo usa el correo:
+    a la casilla le puede escribir cualquiera, y un precio viejo cambiado
+    mueve redeterminaciones ya firmadas. Eso se carga desde la ventana, con
+    una persona mirándolo (25/12/2026)."""
     import db  # se importa acá: --solo-leer no necesita la base ni el .env
 
     conceptos = dpo_items.conceptos(filas)
@@ -120,18 +141,31 @@ def guardar(filas: list[dict], foto: str, aceptar: set[str]) -> dict:
                 actual[(r["grupo"], r["codigo"], r["periodo"].isoformat())] = (r["precio"], r["nota"])
             u = pagina[-1]
             ultima_clave = (u["grupo"], u["codigo"], u["periodo"])
-        nuevos, corregidos, a_escribir = 0, 0, []
+        nuevos, corregidos, retenidos, a_escribir = 0, 0, 0, []
+        meses_nuevos: set[str] = set()
         for f in filas:
             clave = (f["grupo"], f["codigo"], f["periodo"])
             prev = actual.get(clave)
             if prev is None:
                 nuevos += 1
+                meses_nuevos.add(f["periodo"][:7])
             elif _igual(prev[0], f["precio"]) and prev[1] == f["nota"]:
+                continue
+            elif solo_nuevos:
+                retenidos += 1
                 continue
             else:
                 corregidos += 1
             a_escribir.append({**f, "foto": foto})
 
+        conceptos = conceptos_a_escribir(cur, conceptos)
+        resultado = {"nuevos": nuevos, "corregidos": corregidos, "retenidos": retenidos,
+                     "meses_nuevos": sorted(meses_nuevos), "conceptos": len(conceptos),
+                     "cambiadas": cambiadas, "bloqueados": sorted(bloqueados),
+                     "simulado": not escribir}
+        if not escribir:
+            cx.rollback()
+            return resultado
         for c in conceptos:
             c["foto"] = foto
         cur.executemany(
@@ -158,8 +192,7 @@ def guardar(filas: list[dict], foto: str, aceptar: set[str]) -> dict:
                 lote)
             cx.commit()
         cx.commit()
-    return {"nuevos": nuevos, "corregidos": corregidos, "conceptos": len(conceptos),
-            "cambiadas": cambiadas, "bloqueados": sorted(bloqueados)}
+    return resultado
 
 
 def main() -> int:

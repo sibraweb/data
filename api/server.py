@@ -1132,6 +1132,46 @@ def obra_publica_serie():
     return jsonify(db.op_serie(fuente, request.args))
 
 
+# ── Subir la planilla de DPO (Juan, 24/12/2026: «nos mandan y voy a tener que
+# subir») ─────────────────────────────────────────────────────────────────────
+# Dos pasos, como en la ventana: «revisar» lee el archivo, lo guarda tal cual y
+# dice qué entraría SIN escribir; «cargar» lo carga, por su hash (no se vuelve a
+# subir). La misma lógica que el job de correo, en api/dpo_planillas.py.
+
+@app.route("/api/obra-publica/dpo/revisar", methods=["POST"])
+def dpo_revisar():
+    import dpo_planillas
+    f = request.files.get("archivo")
+    if not f:
+        return jsonify({"estado": "error", "mensaje": "falta el archivo"}), 400
+    contenido = f.read()
+    foto = request.form.get("foto") or dt.date.today().isoformat()
+    r = dpo_planillas.procesar(contenido, f.filename or "planilla.xls", origen="ventana",
+                               foto=foto, escribir=False)
+    return jsonify(r), (400 if r["estado"] == "error" else 200)
+
+
+@app.route("/api/obra-publica/dpo/cargar", methods=["POST"])
+def dpo_cargar():
+    import dpo_planillas
+    d = request.get_json(silent=True) or {}
+    p = dpo_planillas.archivo_por_sha(d.get("sha", ""))
+    if not p:
+        return jsonify({"estado": "error", "mensaje": "no encuentro el archivo revisado: subilo de nuevo"}), 404
+    aceptar = {str(c) for c in d.get("aceptar") or []}
+    r = dpo_planillas.procesar(p.read_bytes(), p.name.split("__", 1)[-1], origen="ventana",
+                               foto=d.get("foto") or dt.date.today().isoformat(), aceptar=aceptar)
+    if r["estado"] == "cargada":
+        db._cache_bust("ancha:op_catalogo")   # el buscador tiene que ver el mes nuevo ya
+    return jsonify(r), (400 if r["estado"] == "error" else 200)
+
+
+@app.route("/api/obra-publica/dpo/planillas")
+def dpo_planillas_lista():
+    import dpo_planillas
+    return jsonify(list(reversed(dpo_planillas.registro()))[:20])
+
+
 @app.route("/api/mora/tasas")
 def mora_tasas():
     """Que tasas se pueden elegir, con desde/hasta reales de cada una.
