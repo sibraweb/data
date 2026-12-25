@@ -55,7 +55,7 @@ def _por_la_puerta(body):
         req = urllib.request.Request(OBRA_URL + "/maestros/crosswalk/aprender",
                                      data=json.dumps(body).encode("utf-8"), method="POST",
                                      headers={"Content-Type": "application/json", **obra_servicio.cabecera("indices")})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with obra_servicio.abrir(req, timeout=15, nombre="indices") as r:   # S1b: sin seguir redirecciones
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         raise SystemExit(f"la puerta rechazó el vínculo {body.get('cod_prov')}→{body.get('cod_sibra')}: {e.read().decode('utf-8', 'replace')[:200]}")

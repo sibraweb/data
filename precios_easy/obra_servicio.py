@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Que los pedidos a Obra digan qué programa los hace (S1a de EST-EB-SIS-004, 22/12/2026).
+"""Que los pedidos a Obra digan qué programa los hace (S1a de EST-EB-SIS-004, 22/12/2026; S1b, 25/12/2026).
 
 Obra (8000) deja de atender a cualquiera: entra la puerta, con su firma, y cada bot o job con su token
 (`X-Servicio: <nombre>:<token>`). El token lo crea Obra al arrancar en `C:\\SIBRA\\servicios\\<nombre>.token`; en otra
@@ -9,7 +9,16 @@ PC va en la variable `SIBRA_TOKEN_<NOMBRE>` (p. ej. `SIBRA_TOKEN_BOTS`).
     obra_servicio.instalar("bots")     # una vez, al arrancar el programa
 
 Desde ahí todo `requests` a Obra (127.0.0.1:8000, localhost:8000 o lo que diga OBRA_API_BASE / AVISOS_API_BASE /
-SIBRA_OBRA_URL) lleva la cabecera, sin tocar cada llamada. Para `urllib`: `obra_servicio.cabecera()`.
+SIBRA_OBRA_URL / OBRA_URL) lleva la cabecera, sin tocar cada llamada. Para `urllib`:
+
+    with obra_servicio.abrir(url_o_request, timeout=10, nombre="jobs") as r: ...
+
+que pone la cabecera si el destino es Obra y **no sigue redirecciones** (urllib las sigue y reenvía las cabeceras al
+destino nuevo: el token se iba con ellas; especialista, 22/12). `cabecera()` queda para quien arma el pedido a mano.
+
+S1b: el token viaja solo a esta máquina (127.0.0.1, localhost, ::1) o a Tailscale (100.64.0.0/10, `*.ts.net`), que
+van cifrados. A una dirección de la red de la oficina (192.168…, 10…) no, aunque la diga el `.env`: por la LAN iría en
+texto plano.
 
 Este archivo es el mismo en cada repo que habla con Obra: si se cambia, se cambia en todos (ver `pruebas_reforma/
 ataques/LEEME.md` de Obra).
@@ -17,6 +26,7 @@ ataques/LEEME.md` de Obra).
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -61,19 +71,31 @@ def _host_puerto(url: str):
     return ((host or "").lower().strip("[]"), puerto or (443 if esquema == "https" else 80))
 
 
+def host_seguro(host: str) -> bool:
+    """Esta máquina o Tailscale: por donde el token no viaja en texto plano."""
+    host = (host or "").lower().strip("[]").rstrip(".")
+    if host == "localhost" or host.endswith(".ts.net"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
+
+
 def _destinos() -> set:
     d = {("127.0.0.1", 8000), ("localhost", 8000)}
     for var in ("OBRA_API_BASE", "AVISOS_API_BASE", "SIBRA_OBRA_URL", "OBRA_URL"):
         u = (os.environ.get(var) or "").strip()
         hp = _host_puerto(u) if u else None
-        if hp:
+        if hp and host_seguro(hp[0]):
             d.add(hp)
     return d
 
 
 def es_de_obra(url: str) -> bool:
     hp = _host_puerto(url)
-    return bool(hp) and hp in _destinos()
+    return bool(hp) and host_seguro(hp[0]) and hp in _destinos()
 
 
 def instalar(nombre: str) -> None:
@@ -102,3 +124,20 @@ def instalar(nombre: str) -> None:
 
     request._obra_servicio = True
     Sesion.request = request
+
+
+def abrir(pedido, timeout=30, nombre: str | None = None):
+    """`urllib.request.urlopen` para Obra: con el token si el destino es Obra, y sin seguir redirecciones (una 3xx
+    vuelve como HTTPError, como cualquier otro error). `pedido` es una URL o un `urllib.request.Request`."""
+    import urllib.request
+
+    class _SinRedirigir(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+
+    req = pedido if isinstance(pedido, urllib.request.Request) else urllib.request.Request(str(pedido))
+    if es_de_obra(req.full_url):
+        cab = cabecera(nombre)
+        if cab and not req.has_header("X-servicio"):
+            req.add_header("X-Servicio", cab["X-Servicio"])
+    return urllib.request.build_opener(_SinRedirigir).open(req, timeout=timeout)
