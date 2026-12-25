@@ -54,7 +54,7 @@ from rem_estimaciones import construir_curva_mensual, resumen_por_anio
 from rem_historial import CANTIDAD as REM_HISTORIAL_N, armar_publicacion, fechas_publicaciones
 from resumen import resumen_serie
 from resumen import variacion as calcular_variacion
-from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, cauciones, cpi_usa,
+from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, camarco_vial, casas_particulares, cauciones, comercio, cpi_usa,
                       dolares, icc, indec_obra_publica, investing, mav, ripte,
                       salarios, salarios_sector, smvm, tim, uocra, yahoo)
 
@@ -124,6 +124,8 @@ SERIES = {
     # Sueldos (Juan, 24/12/2026): ver scrapers/salarios_sector.py.
     "smvm": {"tab": "SMVM", "fecha_col": "FECHA", "valor_col": "VALOR"},
     "haber_minimo": {"tab": "HABER_MINIMO", "fecha_col": "FECHA", "valor_col": "VALOR"},
+    "comercio": {"tab": "COMERCIO", "fecha_col": "FECHA", "valor_col": "ADMINISTRATIVO_A_TOTAL"},
+    "casas_particulares": {"tab": "CASAS_PARTICULARES", "fecha_col": "FECHA", "valor_col": "GENERALES_MES_CON"},
     "salario_sector": {"tab": "SALARIO_SECTOR", "fecha_col": "FECHA", "valor_col": "TOTAL"},
 }
 
@@ -216,10 +218,13 @@ SERIES_MULTI_COLUMNA = {
             "columnas": ["COSTO_CONSTRUCCION", "MATERIALES", "MANO_DE_OBRA"]},
     # Indicador Vial de CAMARCO (obra vial tipo, dic-01 = 100), sin y con
     # gastos financieros. Juan, 2026-10-01: «en camarco súmame el índice vial».
-    # Se carga con api/cargar_camarco_vial.py (todavía sin scraper).
+    # Se lee sola del PDF mensual (scrapers/camarco_vial.py).
     # Tasas activas del Banco de la Nación (relevadas a diario, ver refrescar_bna_tasas).
     "bna_tasas": {"tab": "BNA_TASAS", "fecha_col": "FECHA",
                   "columnas": list(BNA_TASAS_COLUMNAS_LISTA)},
+    # Escalas de convenio (25/12/2026): básico y total con no remunerativo.
+    "comercio": {"tab": "COMERCIO", "fecha_col": "FECHA", "columnas": comercio.HEADERS_SERIE},
+    "casas_particulares": {"tab": "CASAS_PARTICULARES", "fecha_col": "FECHA", "columnas": casas_particulares.COLUMNAS},
     "camarco_vial": {"tab": "CAMARCO_VIAL", "fecha_col": "FECHA",
                      "columnas": ["SIN_GF", "CON_GF"]},
     # "uocra:OFICIAL", "uocra:SERENO", etc. — para la calculadora de mano de
@@ -354,7 +359,7 @@ SERIES_ANCHAS_SUPABASE = {
     "DOLAR", "UOCRA", "APYMECO", "CAC", "SALARIOS",
     "ICC_CABA", "ICC_BUENOS_AIRES", "ICC_CORDOBA", "ICC_SANTA_FE",
     "RIPTE", "CAUCION", "CHEQUES", "PAGARES",
-    "CAMARCO_VIAL", "BNA_TASAS", "SALARIO_SECTOR", "SALARIO_SECTOR_BRUTO",
+    "COMERCIO", "CASAS_PARTICULARES", "CAMARCO_VIAL", "BNA_TASAS", "SALARIO_SECTOR", "SALARIO_SECTOR_BRUTO",
 }
 SERIES_EN_SUPABASE = SERIES_SIMPLES_SUPABASE | SERIES_ANCHAS_SUPABASE
 REM_EN_SUPABASE = True
@@ -1113,6 +1118,20 @@ TASAS_MORA = [
 _TASAS_MORA = {c: (tab, nombre, es_idx) for c, tab, nombre, es_idx in TASAS_MORA}
 
 
+@app.route("/api/obra-publica/catalogo")
+def obra_publica_catalogo():
+    """INDEC obra pública + DPO Corrientes: el buscador filtra en la página."""
+    return jsonify(db.op_catalogo())
+
+
+@app.route("/api/obra-publica/serie")
+def obra_publica_serie():
+    fuente = request.args.get("fuente", "")
+    if fuente not in db.OP_FUENTES:
+        return jsonify({"error": f"fuente desconocida: {fuente}"}), 404
+    return jsonify(db.op_serie(fuente, request.args))
+
+
 @app.route("/api/mora/tasas")
 def mora_tasas():
     """Que tasas se pueden elegir, con desde/hasta reales de cada una.
@@ -1578,6 +1597,31 @@ def refrescar_cac():
               f"Los valores se cargaron igual; el flag queda sin registrar.")
 
 
+def _guardar_escala(tab, headers, filas, fuente):
+    """Escalas de convenio: agrega los meses nuevos y corrige solo los que un
+    acuerdo o una resolución posterior cambió, dejando constancia."""
+    r = db.corregir_valores_ancha(tab, filas, headers, fuente, "escala reemplazada por una publicación posterior")
+    print(f"[scheduler] {tab} +{r['nuevos']} valores, {r['corregidos']} corregidos (hasta {filas[-1]['FECHA']})")
+
+
+def refrescar_comercio():
+    _guardar_escala("COMERCIO", comercio.HEADERS_SERIE, comercio.fetch(releer=RELEER_TODO), "Circulares FAECYS, CCT 130/75")
+
+
+def refrescar_casas_particulares():
+    _guardar_escala("CASAS_PARTICULARES", casas_particulares.COLUMNAS, casas_particulares.fetch(releer=RELEER_TODO),
+                    "Resoluciones CNTCP")
+
+
+def refrescar_camarco_vial():
+    """Indicador vial de CAMARCO, del PDF mensual. Solo agrega los meses que faltan."""
+    serie = camarco_vial.fetch()
+    n = _guardar_ancha("CAMARCO_VIAL", ["SIN_GF", "CON_GF"], serie)
+    r = db.guardar_provisorios("CAMARCO_VIAL", serie)
+    print(f"[scheduler] CAMARCO_VIAL +{n} valores (hasta {serie[-1]['FECHA']}) · "
+          f"provisorios: {r['nuevos']} nuevos, {r['cambios']} cambios")
+
+
 def refrescar_salarios():
     serie = salarios.fetch_salarios()
     headers = ["PRIVADO_REGISTRADO", "PUBLICO", "TOTAL_REGISTRADO", "NO_REGISTRADO", "INDICE_TOTAL"]
@@ -2031,6 +2075,9 @@ FUENTES_MANUALES = {
     "riesgo_pais": refrescar_riesgo_pais,
     "merval": refrescar_merval,
     "cac": refrescar_cac,
+    "camarco_vial": refrescar_camarco_vial,
+    "comercio": refrescar_comercio,
+    "casas_particulares": refrescar_casas_particulares,
     "apymeco": refrescar_apymeco,
     "uocra": refrescar_uocra,
     "salarios": refrescar_salarios,
@@ -2073,6 +2120,8 @@ _SERIE_DE_FUENTE = {
     "merval": ("MERVAL", "_"), "tim": ("TIM", "_"),
     "bna_tasas": ("BNA_TASAS", "DESCUBIERTO_NO_SOLICITADO"),
     "certificados": ("CERT_BNA_TNA_GRANDES", "_"),
+    "camarco_vial": ("CAMARCO_VIAL", "SIN_GF"),
+    "comercio": ("COMERCIO", "ADMINISTRATIVO_A"), "casas_particulares": ("CASAS_PARTICULARES", "GENERALES_HORA_CON"),
     "smvm": ("SMVM", "_"), "haber_minimo": ("HABER_MINIMO", "_"),
     "salarios_sector": ("SALARIO_SECTOR", "TOTAL"),
 }
@@ -2158,6 +2207,9 @@ def iniciar_scheduler():
     # eso pedirlo no trae nada nuevo. Se chequea dos veces por si el día 25
     # cae en fin de semana/feriado y el dato sale un poco más tarde.
     sched.add_job(refrescar_cac, "cron", day="26,28", hour=9)
+    sched.add_job(refrescar_comercio, "interval", days=7)
+    sched.add_job(refrescar_casas_particulares, "interval", days=7)
+    sched.add_job(refrescar_camarco_vial, "cron", day="22,28,30", hour=9)
 
     # Diario — foto de la pantalla Resumen a la Sheet pública (después de que
     # ya corrieron los refrescos del día, para llevarse el dato más nuevo).

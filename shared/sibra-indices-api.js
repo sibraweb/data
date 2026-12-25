@@ -18,6 +18,10 @@ const SbIndices = (() => {
   // Sectores de scrapers/salarios_sector.py (SECTORES), en el mismo orden.
   const SECTORES = ['TOTAL', 'COMERCIO', 'CONSTRUCCION', 'INDUSTRIA', 'TRANSPORTE', 'HOTELES_RESTAURANTES', 'ENSENANZA', 'SALUD',
     'FINANCIERO', 'INMOBILIARIO_EMPRESAS', 'SERVICIOS_PERSONALES', 'ELECTRICIDAD_GAS_AGUA', 'AGRO', 'MINERIA_PETROLEO', 'PESCA'];
+  // Columnas de scrapers/comercio.py y scrapers/casas_particulares.py.
+  const COMERCIO = ['MAESTRANZA_A', 'MAESTRANZA_B', 'MAESTRANZA_C', 'ADMINISTRATIVO_A', 'ADMINISTRATIVO_B', 'ADMINISTRATIVO_C', 'ADMINISTRATIVO_D', 'ADMINISTRATIVO_E', 'ADMINISTRATIVO_F', 'CAJEROS_A', 'CAJEROS_B', 'CAJEROS_C', 'PERSONAL_AUXILIAR_A', 'PERSONAL_AUXILIAR_B', 'PERSONAL_AUXILIAR_C', 'AUXILIAR_ESPECIALIZADO_A', 'AUXILIAR_ESPECIALIZADO_B', 'VENDEDORES_A', 'VENDEDORES_B', 'VENDEDORES_C', 'VENDEDORES_D']
+    .flatMap(c => [c, `${c}_TOTAL`]);
+  const CASAS = ['SUPERVISOR_HORA_CON', 'SUPERVISOR_HORA_SIN', 'SUPERVISOR_MES_CON', 'SUPERVISOR_MES_SIN', 'ESPECIFICAS_HORA_CON', 'ESPECIFICAS_HORA_SIN', 'ESPECIFICAS_MES_CON', 'ESPECIFICAS_MES_SIN', 'CASEROS_HORA_SIN', 'CASEROS_MES_SIN', 'CUIDADO_HORA_CON', 'CUIDADO_HORA_SIN', 'CUIDADO_MES_CON', 'CUIDADO_MES_SIN', 'GENERALES_HORA_CON', 'GENERALES_HORA_SIN', 'GENERALES_MES_CON', 'GENERALES_MES_SIN'];
   const SERIES = {
     cer: ['CER', 'VALOR'], uva: ['UVA', 'VALOR'], uvi: ['UVI', 'VALOR'], icl: ['ICL', 'VALOR'],
     inflacion_indec: ['INFLACION_INDEC', 'VALOR'],
@@ -33,7 +37,7 @@ const SbIndices = (() => {
     ripte: ['RIPTE', 'RIPTE'], uocra: ['UOCRA', 'OFICIAL'],
     construccion: ['CONSTRUCCION', 'INDICE_GENERAL'], cac: ['CAC', 'COSTO_CONSTRUCCION'],
     salarios: ['SALARIOS', 'INDICE_TOTAL'],
-    smvm: ['SMVM', 'VALOR'], haber_minimo: ['HABER_MINIMO', 'VALOR'], salario_sector: ['SALARIO_SECTOR', 'TOTAL'],
+    smvm: ['SMVM', 'VALOR'], haber_minimo: ['HABER_MINIMO', 'VALOR'], salario_sector: ['SALARIO_SECTOR', 'TOTAL'], comercio: ['COMERCIO', 'ADMINISTRATIVO_A_TOTAL'], casas_particulares: ['CASAS_PARTICULARES', 'GENERALES_MES_CON'],
     icc_caba: ['ICC_CABA', 'GENERAL'], icc_buenos_aires: ['ICC_BUENOS_AIRES', 'GENERAL'],
     icc_cordoba: ['ICC_CORDOBA', 'GENERAL'], icc_santa_fe: ['ICC_SANTA_FE', 'GENERAL'],
   };
@@ -44,6 +48,7 @@ const SbIndices = (() => {
     // base); `construccion` queda como alias. Y el vial de CAMARCO faltaba.
     apymeco: ['INDICE_GENERAL', 'MATERIALES', 'MANO_DE_OBRA', 'PROVISIONES'],
     camarco_vial: ['SIN_GF', 'CON_GF'],
+    comercio: COMERCIO, casas_particulares: CASAS,
     cac: ['COSTO_CONSTRUCCION', 'MATERIALES', 'MANO_DE_OBRA'],
     uocra: ['OFICIAL_ESPECIALIZADO', 'OFICIAL', 'MEDIO_OFICIAL', 'AYUDANTE', 'SERENO'],
     salarios: ['PRIVADO_REGISTRADO', 'PUBLICO', 'TOTAL_REGISTRADO', 'NO_REGISTRADO', 'INDICE_TOTAL'],
@@ -61,7 +66,7 @@ const SbIndices = (() => {
               'AVALADO_CORTO_DL', 'GARANTIZADO_CORTO_DL', 'NO_GARANTIZADO_CORTO_DL'],
   };
   const MULTI_TAB = {
-    construccion: 'APYMECO', apymeco: 'APYMECO', camarco_vial: 'CAMARCO_VIAL', cac: 'CAC', uocra: 'UOCRA', salarios: 'SALARIOS',
+    construccion: 'APYMECO', apymeco: 'APYMECO', camarco_vial: 'CAMARCO_VIAL', comercio: 'COMERCIO', casas_particulares: 'CASAS_PARTICULARES', cac: 'CAC', uocra: 'UOCRA', salarios: 'SALARIOS',
     salario_sector: 'SALARIO_SECTOR', salario_sector_bruto: 'SALARIO_SECTOR_BRUTO',
     icc_caba: 'ICC_CABA', icc_buenos_aires: 'ICC_BUENOS_AIRES', icc_cordoba: 'ICC_CORDOBA',
     icc_santa_fe: 'ICC_SANTA_FE', caucion: 'CAUCION', bna_tasas: 'BNA_TASAS',
@@ -94,10 +99,12 @@ const SbIndices = (() => {
 
   const RESUMEN_SERIES = [
     ['UOCRA Oficial', 'uocra'], ['RIPTE', 'ripte'], ['Dólar oficial', 'dolar:dolar_oficial'],
-    ['Dólar blue', 'dolar:dolar_blue'], ['Dólar MEP', 'dolar:dolar_mep'], ['CER', 'cer'],
+    ['Dólar blue', 'dolar:dolar_blue'], ['Dólar MEP', 'dolar:dolar_mep'],
+    ['Dólar A3500 (BCRA)', 'dolar:dolar_a3500'], ['Dólar BNA divisa', 'dolar:dolar_bna_divisa'],
+    ['Dólar BNA billete', 'dolar:dolar_bna_billete'], ['CER', 'cer'],
     ['UVA', 'uva'], ['UVI', 'uvi'], ['ICL (alquileres)', 'icl'], ['IPC (INDEC, índice)', 'ipc_nivel'],
     ['CAMARCO costo construcción', 'cac:COSTO_CONSTRUCCION'], ['CAMARCO materiales', 'cac:MATERIALES'],
-    ['CAMARCO mano de obra', 'cac:MANO_DE_OBRA'],
+    ['CAMARCO mano de obra', 'cac:MANO_DE_OBRA'], ['CAMARCO indicador vial', 'camarco_vial:SIN_GF'],
     ['Construcción general (APYMECO)', 'construccion:INDICE_GENERAL'],
     ['Índice de Salarios INDEC', 'salarios:INDICE_TOTAL'],
     ['ICC Buenos Aires (costo construcción)', 'icc_buenos_aires:GENERAL'],
@@ -690,10 +697,53 @@ const SbIndices = (() => {
   const ok = cuerpo => ({ ok: true, status: 200, json: async () => cuerpo });
   const err = (status, mensaje) => ({ ok: false, status, json: async () => ({ error: mensaje }) });
 
+  // ── Buscador INDEC + DPO (espejo de api/db.py: op_catalogo / op_serie) ───
+  const OP_FUENTES = {
+    indec: ['indec_op_conceptos', 'indec_op_valores', 'indice', ['grupo', 'codigo', 'origen', 'cuadro']],
+    dpo: ['dpo_conceptos', 'dpo_valores', 'precio', ['grupo', 'codigo']],
+  };
+  function opCatalogo() {
+    return conCache('op:catalogo', async () => {
+      const out = [];
+      for (const [fuente, [conc, val, col, clave]] of Object.entries(OP_FUENTES)) {
+        const orden = clave.map(k => `${k}.asc`).join(',');
+        const ult = (await SibraSB.rest(`${val}?select=periodo&order=periodo.desc&limit=1`)).filas[0]?.periodo;
+        const [conceptos, valores] = await Promise.all([
+          SibraSB.selectAll(`${conc}?select=*&order=${orden}`),
+          ult ? SibraSB.selectAll(`${val}?select=*&periodo=eq.${ult}&order=${orden}`) : [],
+        ]);
+        const k = r => clave.map(c => r[c] || '').join('|');
+        const porClave = new Map(valores.map(v => [k(v), v]));
+        for (const r of conceptos) {
+          const v = porClave.get(k(r));
+          out.push({
+            fuente, grupo: r.grupo, codigo: r.codigo, origen: r.origen || '', cuadro: r.cuadro || '',
+            descripcion: r.descripcion, unidad: r.unidad || '', rubro: (fuente === 'indec' ? r.publicacion : r.rubro) || '',
+            periodo: ult || null, valor: v && v[col] !== null ? Number(v[col]) : null, provisorio: !!v?.provisorio,
+          });
+        }
+      }
+      // Sin permiso de lectura la base contesta vacío, no un error.
+      if (!out.length) throw new Error('la base no devolvió conceptos (¿falta el permiso de lectura?)');
+      return out;
+    });
+  }
+  async function opSerie(fuente, q) {
+    const [, val, col, clave] = OP_FUENTES[fuente];
+    const filas = await SibraSB.selectAll(`${val}?select=*&${clave.map(k => `${k}=eq.${encodeURIComponent(q.get(k) || '')}`).join('&')}&order=periodo.asc`);
+    return filas.map(r => ({ fecha: r.periodo, valor: r[col] === null ? null : Number(r[col]), provisorio: !!r.provisorio, nota: r.nota ?? null }));
+  }
+
   async function get(ruta) {
     const [camino, qs] = ruta.split('?');
     const q = new URLSearchParams(qs || '');
     const partes = camino.replace(/^\/api\//, '').split('/');
+
+    if (camino === '/api/obra-publica/catalogo') return ok(await opCatalogo());
+    if (camino === '/api/obra-publica/serie') {
+      const f = q.get('fuente');
+      return OP_FUENTES[f] ? ok(await opSerie(f, q)) : err(404, `fuente desconocida: ${f}`);
+    }
 
     // Resumen: el snapshot que publica el job (server.py:845 publicar_resumen).
     if (camino === '/api/resumen') {

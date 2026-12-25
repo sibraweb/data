@@ -16,6 +16,9 @@ Fuente: camarco.org.ar/wp-content/uploads/AAAA/MM/Evolucion-Indicador-Vial-<Mes>
 CSV: indices/datos/camarco_vial/indicador_vial_camarco.csv (periodo,sin_gf,con_gf)
 
     py api/cargar_camarco_vial.py 2026-06 2026-07 2026-08   # los provisorios
+
+Desde el 25/12/2026 se actualiza sola (scrapers/camarco_vial.py, fuente `camarco_vial`);
+esto queda para recargar el histórico desde el CSV.
 """
 import calendar
 import csv

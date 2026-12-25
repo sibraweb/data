@@ -83,9 +83,11 @@ mismos índices»*.
 | Banco Nación | BNA_TASAS (8 columnas, 2025; PF30 desde 10/2026), CERT_BNA_TNA y CERT_BNA_IND grandes/MiPyME (2018) | → 04/12 | Las TNA sí, **los IND no** |
 | Mercado | CAUCION 1/7/14/30 d (2024), RIESGO_PAIS (1999), MERVAL (1996) | ver abajo | Sí |
 | MAV | CHEQUES (3), PAGARES (7, con DL y USD) | 2025 → **18/09** | Sí, parado |
-| Construcción | CAC (2011), CAMARCO_VIAL con y sin GF (2001), APYMECO (2015), ICC CABA/Bs As/Córdoba/Santa Fe (2013-2016) | → 10/2026 (vial 08/2026) | Sí |
+| Construcción | CAC (2011), CAMARCO_VIAL con y sin GF (2001), APYMECO (2015), ICC CABA/Bs As/Córdoba/Santa Fe (2013-2016) | → 10/2026 (vial 11/2026) | Sí |
 | Mano de obra | UOCRA 5 categorías (2016) + no remunerativos, SALARIOS INDEC (2015), RIPTE (1994), SMVM (1995) | → 11/2026 | Sí |
 | Sueldos (24/12/2026) | SALARIO_SECTOR (15 ramas, sin estacionalidad) y SALARIO_SECTOR_BRUTO (como se pagó), HABER_MINIMO; todas desde 1995, de datos.gob.ar | sectores → 06/2026, haber → 10/2026 | Sí (Mano de obra › Salarios por sector, y Comparar); el bruto no |
+| Escalas de convenio (25/12/2026) | COMERCIO (21 categorías, básico y total con no remunerativo; circulares de FAECYS) y CASAS_PARTICULARES (5 categorías, hora y mes; resoluciones de la CNTCP) | 2024 → 12/2026 | Sí |
+| Buscador INDEC y DPO (25/12/2026) | 436 índices de obra pública (→ 11/2026) y 1.410 conceptos de la DPO (→ 12/2020) | ver columna anterior | En local sí; en la publicada falta aplicar `politicas_rls_obra_publica.sql` |
 | Otros | INDICE_FACPCE (1993 → 09/2026) | | **No: ni pantalla ni código** |
 
 Tablas aparte: `indec_op_*` (436 índices por insumo de obra pública, 57 mil
@@ -105,7 +107,7 @@ valores y 64 mil revisiones), `rem_forecast` y `rem_publicaciones`,
    sobran: la serie es `RIPTE/RIPTE`.
 4. **APYMECO**: el índice general llega a 10/2026, pero mano de obra,
    materiales y provisiones se quedaron en 08/2026.
-5. **CAMARCO vial**: llega a 08/2026.
+5. ~~**CAMARCO vial**: llega a 08/2026.~~ Desde el 25/12/2026 se lee solo del PDF mensual.
 
 > La vista de frescura (`db.frescura`) mira la serie entera, no cada columna.
 > Por eso APYMECO o el A3500 pueden quedar viejos con la serie «al día».

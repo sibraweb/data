@@ -6,7 +6,7 @@
 <title>Sibratech · Índices</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="shared/sibra-sb.js?v=3"></script>
-<script src="shared/sibra-indices-api.js?v=2026-12-24a"></script>
+<script src="shared/sibra-indices-api.js?v=2026-12-25c"></script>
 <style>
   :root {
     --red: #E10600;
@@ -45,6 +45,8 @@
   .cmp-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cmp-fila > .rotulo { width: 110px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-700); }
   .cmp-chips { display: contents; }
+  .fuente, .fuente a { font-size: 11px; color: var(--gray-700); }
+  .op-item { background: none; border: 0; padding: 0; font: inherit; color: var(--red); text-align: left; cursor: pointer; text-decoration: underline; }
   .chip-sel { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; font-weight: 600; border-width: 2px; cursor: default; }
   .chip-x { border: 0; background: transparent; font-size: 16px; line-height: 1; cursor: pointer; color: var(--gray-700); padding: 0 4px; }
   .chip-x:hover { color: var(--red); }
@@ -314,6 +316,59 @@ const INDICES_AJUSTE = [
   { value: 'apymeco:INDICE_GENERAL', label: '÷ APYMECO' },
 ];
 
+// ── DE DÓNDE SALE CADA SERIE ────────────────────────────────────────────────
+// Juan, 25/12/2026: «cada serie debería decir de qué ente sale y la página».
+// [ente que lo publica, página, por dónde nos llega si no es del ente].
+// La clave es la familia; si una columna sale de otro lado, va con «familia:columna».
+const _BCRA = ['BCRA', 'https://www.bcra.gob.ar/estadisticas-indicadores/'];
+const _MAV = ['MAV (Mercado Argentino de Valores)', 'https://www.mav-sa.com.ar/'];
+const _BNA_COTIZ = ['Banco Nación', 'https://www.bna.com.ar/Personas'];
+const _DOLARAPI = ['Cotizaciones de mercado', 'https://dolarapi.com/', 'DolarApi y ArgentinaDatos'];
+const _CERT = ['Banco Nación, planilla de CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/tasas/'];
+const FUENTES = {
+  cer: _BCRA, uva: _BCRA, uvi: _BCRA, icl: _BCRA, badlar: _BCRA, tamar: _BCRA, baibar: _BCRA, tm20: _BCRA,
+  depositos_30d: _BCRA, adelantos_cta_cte: _BCRA, adelantos_grandes: _BCRA, prestamos_personales: _BCRA, uso_justicia: _BCRA,
+  adelantos: _BCRA,
+  tim: ['BCRA', 'https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/diar_tim.xls'],
+  rem: ['BCRA, encuesta REM', 'https://www.bcra.gob.ar/relevamiento-expectativas-mercado-rem/'],
+  ipc_nivel: ['INDEC', 'https://www.indec.gob.ar/indec/web/Nivel4-Tema-3-5-31', 'BCRA'],
+  cpi_usa: ['BLS (Estados Unidos)', 'https://www.bls.gov/cpi/'],
+  dolar: _DOLARAPI, 'dolar:dolar_a3500': _BCRA, 'dolar:dolar_bna_divisa': _BNA_COTIZ, 'dolar:dolar_bna_billete': _BNA_COTIZ,
+  cac: ['CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/indicadores-de-costos/', 'iKiwi'],
+  camarco_vial: ['CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/indicador-vial/'],
+  apymeco: ['APYMECO (La Plata)', 'https://www.apymeco.com.ar/indice.php'],
+  icc_buenos_aires: ['INDEC', 'https://ikiwi.net.ar/indice-costo-construccion/buenos-aires/', 'iKiwi'],
+  icc_caba: ['Estadística de la Ciudad', 'https://ikiwi.net.ar/indice-costo-construccion/caba/', 'iKiwi'],
+  icc_cordoba: ['Estadística de Córdoba', 'https://ikiwi.net.ar/indice-costo-construccion/cordoba/', 'iKiwi'],
+  icc_santa_fe: ['IPEC Santa Fe', 'https://ikiwi.net.ar/indice-costo-construccion/santa-fe/', 'iKiwi'],
+  uocra: ['UOCRA', 'https://uocra.org/index.php?lang=1&s=nuevas-escalas-salariales'],
+  ripte: ['Secretaría de Trabajo', 'https://www.argentina.gob.ar/trabajo/seguridadsocial/ripte'],
+  salarios: ['INDEC', 'https://www.indec.gob.ar/indec/web/Nivel4-Tema-4-31-61'],
+  smvm: ['Consejo del Salario', 'https://www.argentina.gob.ar/trabajo/consejodelsalario'],
+  haber_minimo: ['ANSES', 'https://datos.gob.ar/series/api/series/?ids=58.1_MP_0_M_24', 'datos.gob.ar'],
+  salario_sector: ['Secretaría de Trabajo', 'https://datos.gob.ar/series/api/series/?ids=157.2_CRCIO_RNES_S_0_0_21', 'datos.gob.ar'],
+  cert_bna_tna_grandes: _CERT, cert_bna_tna_mipyme: _CERT,
+  comercio: ['FAECYS, convenio 130/75', 'https://www.faecys.org.ar/secretaria-de-asuntos-laborales-escalas-y-acuerdos/'],
+  casas_particulares: ['Comisión Nacional de Casas Particulares', 'https://jorgevega.com.ar/laboral/2437-servicio-domestico-escalas-2026-agosto-diciembre.html', 'jorgevega.com.ar'],
+  camarco_cargas: ['CAMARCO, cargas sociales', 'https://www.camarco.org.ar/categorias_indicadores/indicadores-de-costos/'],
+  bna_tasas: ['Banco Nación', 'https://www.bna.com.ar/home/informacionalusuariofinanciero'],
+  caucion: ['BYMA', 'https://open.bymadata.com.ar/'], cheques: _MAV, pagares: _MAV,
+  riesgo_pais: ['J.P. Morgan', 'https://argentinadatos.com/', 'ArgentinaDatos'],
+  merval: ['BYMA', 'https://finance.yahoo.com/quote/%5EMERV/', 'Investing y Yahoo'],
+  materiales: ['Lista de precios del proveedor', null],
+  indec_op: ['INDEC, índices para obra pública', 'https://www.indec.gob.ar/ftp/cuadros/economia/op_icc_sipm_2016.xls'],
+  dpo: ['DPO Corrientes, planilla de precios', null],
+};
+const fuenteDe = id => FUENTES[id] || FUENTES[id.startsWith('mat:') ? 'materiales' : id.split(':')[0]] || null;
+function htmlFuente(id) {
+  const f = fuenteDe(id);
+  if (!f) return '—';
+  const [ente, url, via] = f;
+  return (url ? `<a href="${url}" target="_blank" rel="noopener">${ente}</a>` : ente) + (via ? ` (vía ${via})` : '');
+}
+// Una línea con las fuentes de varias series, sin repetir.
+const htmlFuentes = ids => 'Fuente: ' + [...new Set(ids.map(htmlFuente))].join(' · ') + '.';
+
 const APYMECO_SERIES = [
   { value: 'apymeco:INDICE_GENERAL', label: 'APYMECO · General' },
   { value: 'apymeco:MATERIALES', label: 'APYMECO · Materiales' },
@@ -342,14 +397,29 @@ const SECTORES_SUELDO = [
   ['ELECTRICIDAD_GAS_AGUA', 'Electricidad, gas y agua'], ['AGRO', 'Agro'],
   ['MINERIA_PETROLEO', 'Minería y petróleo'], ['PESCA', 'Pesca'],
 ];
+// Escalas de convenio: lo mínimo que hay que pagar, no el promedio pagado.
+const COMERCIO_CATEGORIAS = [['MAESTRANZA', 'Maestranza', 'ABC'], ['ADMINISTRATIVO', 'Administrativo', 'ABCDEF'], ['CAJEROS', 'Cajeros', 'ABC'],
+  ['PERSONAL_AUXILIAR', 'Personal auxiliar', 'ABC'], ['AUXILIAR_ESPECIALIZADO', 'Auxiliar especializado', 'AB'], ['VENDEDORES', 'Vendedores', 'ABCD']]
+  .flatMap(([c, n, ls]) => [...ls].map(l => [`${c}_${l}`, `${n} ${l}`]));
+const CASAS_CATEGORIAS = [['GENERALES', 'Tareas generales'], ['CUIDADO', 'Cuidado de personas'], ['ESPECIFICAS', 'Tareas específicas (cocina)'],
+  ['SUPERVISOR', 'Supervisión'], ['CASEROS', 'Caseros']];
+const ESCALAS_SERIES = [
+  ...COMERCIO_CATEGORIAS.filter(([c]) => c.endsWith('_A') || c === 'VENDEDORES_B').map(([c, n]) => [`comercio:${c}_TOTAL`, `Comercio · ${n} (básico + no remunerativo)`]),
+  ['comercio:ADMINISTRATIVO_A', 'Comercio · Administrativo A (solo básico)'],
+  ...CASAS_CATEGORIAS.filter(([c]) => c !== 'CASEROS').flatMap(([c, n]) => [[`casas_particulares:${c}_HORA_CON`, `Empleadas domésticas · ${n}, con retiro (hora)`]]),
+  ['casas_particulares:GENERALES_MES_CON', 'Empleadas domésticas · Tareas generales, con retiro (mes)'],
+  ['casas_particulares:CASEROS_MES_SIN', 'Empleadas domésticas · Caseros (mes)'],
+];
 const SALARIOS_SERIES = [
   { value: 'salarios:INDICE_TOTAL', label: 'Índice total' },
   { value: 'salarios:PRIVADO_REGISTRADO', label: 'Sector privado registrado' },
   { value: 'salarios:PUBLICO', label: 'Sector público' },
   { value: 'salarios:TOTAL_REGISTRADO', label: 'Total registrado (privado + público)' },
   { value: 'salarios:NO_REGISTRADO', label: 'Sector no registrado (estimado, EPH)' },
+  { value: 'cac:MANO_DE_OBRA', label: 'CAMARCO · Mano de obra (índice)' },
   { value: 'smvm', label: '$ · Salario mínimo (SMVM)' },
   { value: 'haber_minimo', label: '$ · Jubilación mínima (sin bono)' },
+  ...ESCALAS_SERIES.map(([value, n]) => ({ value, label: `$ · ${n}` })),
   ...SECTORES_SUELDO.map(([c, n]) => ({ value: `salario_sector:${c}`, label: `$ · Sueldo promedio · ${n}` })),
 ];
 
@@ -397,6 +467,7 @@ const VENTANAS = [
   // botonera de adentro. Juan, 05/12/2026.
   { id: 'dolaroficial', nombre: 'Dólar oficial', esDolarOficial: true, padre: 'dolar' },
   { id: 'ipc', nombre: 'IPC (INDEC)', familia: 'ipc_nivel', nombreSerie: 'IPC (INDEC) · índice nivel' },
+  { id: 'buscador', nombre: 'Buscador INDEC y DPO', esBuscador: true },
   { id: 'materiales', nombre: 'Materiales', esMateriales: true },
   { id: 'apymeco', nombre: 'APYMECO', familia: 'apymeco', proyectable: true, esApymeco: true },
   { id: 'salarios', nombre: 'Salarios', familia: 'salarios:INDICE_TOTAL', esSalarios: true },
@@ -496,6 +567,7 @@ function render() {
 
   ventanasEl.innerHTML = VENTANAS.map((v, i) => {
     if (v.esDolarOficial) return htmlDolarOficial(v);
+    if (v.esBuscador) return htmlBuscador(v);
     if (v.esComparar) return htmlComparar(v);
     if (v.esRedet) {
       return `
@@ -538,6 +610,7 @@ function render() {
             <div class="campo"><label>&nbsp;</label><button type="button" id="mo-calcular">Calcular</button></div>
           </div>
           <div class="estado" id="estado-${v.id}"></div>
+          <p class="estado" id="fuente-${v.id}"></p>
           <div class="tabla-wrap">
             <table class="tabla-resumen">
               <thead><tr><th>Categoría</th><th>Hora oficial</th><th>Hora CAMARCO</th></tr></thead>
@@ -674,6 +747,7 @@ function render() {
             <div class="campo"><label>&nbsp;</label><button type="button" id="obra-calcular">Calcular</button></div>
           </div>
           <div class="estado" id="estado-obra"></div>
+          <p class="estado" id="fuente-obra"></p>
           <!-- ⚠ EL BASICO DE UOCRA SE PUBLICA POR HORA, NO POR JORNADA.
                Juan, 2026-09-17: miro 6.348 contra los ~6.600 que tiene el, y la
                columna decia «Jornal (básico)». El calculo siempre estuvo bien
@@ -940,6 +1014,7 @@ function render() {
         <div class="chart-box"><canvas id="chart-${v.id}"></canvas></div>
         <div class="leyenda-tramos" id="leyenda-${v.id}" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12px;color:var(--ink)"></div>
         `}
+        <p class="estado" id="fuente-${v.id}"></p>
         ${v.esRem ? `<div id="rem-extra-${v.id}"></div>` : ''}
         ${v.esUocra ? `<div id="uocra-vigentes"></div>` : ''}
         ${v.esSalarios ? `<div id="salarios-tabla"></div>` : ''}
@@ -1220,7 +1295,7 @@ function pintarResumen(filas, personalizados) {
       : '—';
     const nota = f.sin_ajuste ? ' <span style="color:var(--gray-700);font-size:11px">(tasa/puntos: sin ajustar)</span>' : '';
     return `<tr>
-      <td>${f.nombre}${nota}</td>
+      <td>${f.nombre}${nota}<div class="fuente">${htmlFuente(f.familia)}</div></td>
       <td>${fmtNum(f.ultimo_valor, 4)}</td>
       <td>${f.ultima_fecha || '—'}</td>
       ${celdaPct(f.mom)}
@@ -1784,7 +1859,7 @@ function pintarTarjetasFinanciamiento(id, data) {
       m.tasas.map(t => tarjeta(`${titulo} · ${m.moneda}`, t.segmento, t.tna, diasDesde(t.fecha))));
     if (cards.length) {
       bloques.push(`<div class="grupo-tarjetas">
-        <h4>${titulo}</h4>
+        <h4>${titulo}</h4><p class="estado">${htmlFuentes([familia])}</p>
         <div class="tarjetas">${cards.join('')}</div>
       </div>`);
     }
@@ -1792,14 +1867,14 @@ function pintarTarjetasFinanciamiento(id, data) {
   const c = data.caucion;
   if (c) {
     bloques.push(`<div class="grupo-tarjetas">
-      <h4>Caución en pesos</h4>
+      <h4>Caución en pesos</h4><p class="estado">${htmlFuentes(['caucion'])}</p>
       <div class="tarjetas">${(c.plazos || []).map(p =>
         tarjeta('Caución', p.plazo, p.tna, diasDesde(p.fecha))).join('')}</div>
     </div>`);
   }
   if (data.bcra?.tasas?.length) {
     bloques.push(`<div class="grupo-tarjetas">
-      <h4>Tasas del BCRA</h4>
+      <h4>Tasas del BCRA</h4><p class="estado">${htmlFuentes(['badlar'])}</p>
       <div class="tarjetas">${data.bcra.tasas.map(t =>
         tarjeta('BCRA', t.nombre, t.tna, diasDesde(t.fecha))).join('')}</div>
     </div>`);
@@ -1814,13 +1889,39 @@ function pintarTarjetasFinanciamiento(id, data) {
   document.getElementById(`fin-tarjetas-${id}`).innerHTML = bloques.join('');
 }
 
+// Qué series se están mirando en cada pestaña, para decir de dónde salen.
+function fuentesDeVentana(v) {
+  const val = pre => document.getElementById(`${pre}-${v.id}`)?.value;
+  if (v.esCertificados) return ['cert_bna_tna_grandes', 'tamar'];
+  if (v.esMora) return [document.getElementById('mora-tasa')?.value].filter(Boolean);
+  if (v.esRem) return ['rem'];
+  if (v.esMateriales) return ['materiales'];
+  if (v.esManoObra) return ['uocra', 'camarco_cargas'];
+  if (v.esObra) return ['uocra'];
+  if (v.esFinanciamiento) {
+    const k = val('sel-fin');
+    return BCRA_GRUPOS[k] ? BCRA_GRUPOS[k].map(([f]) => f) : [FINANCIAMIENTO_COLS[k][0]];
+  }
+  const serie = val('sel-dolartipo') ? `dolar:${val('sel-dolartipo')}` : val('sel-apymecotipo') || val('sel-salariostipo') || v.familia;
+  const aj = val('sel-ajuste');
+  return [serie, aj && aj !== 'ninguno' ? (aj === 'ipc' ? 'ipc_nivel' : aj.startsWith('dolar_') ? `dolar:${aj}` : aj) : null].filter(Boolean);
+}
+function pintarFuente(v) {
+  const el = document.getElementById(`fuente-${v.id}`);
+  if (!el) return;
+  const ids = fuentesDeVentana(v).filter(fuenteDe);
+  el.innerHTML = ids.length ? htmlFuentes(ids) : '';
+}
+
 async function cargarVentana(v) {
+  pintarFuente(v);
   const estadoEl = document.getElementById(`estado-${v.id}`);
   estadoEl.textContent = 'Cargando…';
   estadoEl.classList.remove('error');
   const rango = document.getElementById(`sel-rango-${v.id}`)?.value || 'todo';
 
   if (v.esDolarOficial) return cargarDolarOficial(v);
+  if (v.esBuscador) return cargarBuscador();
   if (v.esComparar) return cargarComparar();
 
   if (v.esResumen) {
@@ -2164,6 +2265,23 @@ async function pintarValoresVigentesUocra() {
 // 25/12/2026: «hay que respetar cuál es el último valor publicado»). Los 12
 // meses terminan en el mes de ese dato, no hoy, y la inflación se mide en esos
 // mismos 12: por eso cada renglón dice de qué mes a qué mes va.
+// Las dos escalas vigentes, completas.
+function htmlEscalas(com, casa) {
+  const $ = (v, d = 0) => (v == null ? '—' : `$ ${fmtNum(v, d)}`);
+  return (com ? `
+    <h3 style="margin-top:20px">Empleados de comercio, escala de ${_cfecha(com.FECHA.slice(0, 7))}</h3>
+    <div class="tabla-wrap"><table class="tabla-resumen">
+      <thead><tr><th>Categoría</th><th>Básico</th><th>No remunerativo</th><th>Total</th></tr></thead>
+      <tbody>${COMERCIO_CATEGORIAS.map(([c, n]) => `<tr><td>${n}</td><td>${$(com[c])}</td><td>${$(com[`${c}_TOTAL`] - com[c])}</td><td>${$(com[`${c}_TOTAL`])}</td></tr>`).join('')}</tbody></table></div>
+    <p class="estado">Por mes, jornada completa, sin antigüedad ni presentismo. ${htmlFuentes(['comercio'])}</p>` : '')
+  + (casa ? `
+    <h3 style="margin-top:20px">Empleadas domésticas, escala de ${_cfecha(casa.FECHA.slice(0, 7))}</h3>
+    <div class="tabla-wrap"><table class="tabla-resumen">
+      <thead><tr><th>Categoría</th><th>Hora, con retiro</th><th>Hora, sin retiro</th><th>Mes, con retiro</th><th>Mes, sin retiro</th></tr></thead>
+      <tbody>${CASAS_CATEGORIAS.map(([c, n]) => `<tr><td>${n}</td>${['HORA_CON', 'HORA_SIN', 'MES_CON', 'MES_SIN'].map(k => `<td>${$(casa[`${c}_${k}`], 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="estado">Son mínimos, sin antigüedad ni las sumas por única vez. ${htmlFuentes(['casas_particulares'])}</p>` : '');
+}
+
 async function pintarTablaSalarios() {
   const cont = document.getElementById('salarios-tabla');
   if (!cont || cont.dataset.listo) return;
@@ -2173,24 +2291,29 @@ async function pintarTablaSalarios() {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     };
-    const [sectores, smvm, haber, ipc] = await Promise.all([
+    const [sectores, smvm, haber, ipc, cac, comercio, casas] = await Promise.all([
       traer('/api/series/salario_sector'), traer('/api/ajustar?familia=smvm&indice=ninguno'),
       traer('/api/ajustar?familia=haber_minimo&indice=ninguno'), traer('/api/ajustar?familia=ipc_nivel&indice=ninguno'),
+      traer('/api/ajustar?familia=cac:MANO_DE_OBRA&indice=ninguno'),
+      traer('/api/series/comercio'), traer('/api/series/casas_particulares'),
     ]);
     const ipcMes = new Map(ipc.map(p => [p.fecha.slice(0, 7), p.valor]));
     const porMes = serie => new Map(serie.map(p => [p.fecha.slice(0, 7), Number(p.valor)]));
     const series = [
-      ['Salario mínimo (SMVM)', porMes(smvm)], ['Jubilación mínima (sin bono)', porMes(haber)],
-      ...SECTORES_SUELDO.map(([col, nombre]) => [nombre,
-        porMes(sectores.filter(r => r[col] != null).map(r => ({ fecha: r.FECHA, valor: r[col] })))]),
+      ['Salario mínimo (SMVM)', porMes(smvm), 'smvm'], ['Jubilación mínima (sin bono)', porMes(haber), 'haber_minimo'],
+      ['CAMARCO mano de obra (índice, no pesos)', porMes(cac), 'cac'],
+      ['Comercio, Administrativo A (convenio)', porMes(comercio.map(r => ({ fecha: r.FECHA, valor: r.ADMINISTRATIVO_A_TOTAL }))), 'comercio'],
+      ['Empleada doméstica, tareas generales con retiro', porMes(casas.map(r => ({ fecha: r.FECHA, valor: r.GENERALES_MES_CON }))), 'casas_particulares'],
+      ...SECTORES_SUELDO.map(([col, nombre]) => [`${nombre} (promedio pagado)`,
+        porMes(sectores.filter(r => r[col] != null).map(r => ({ fecha: r.FECHA, valor: r[col] }))), 'salario_sector']),
     ];
-    const filas = series.map(([nombre, s]) => {
+    const filas = series.map(([nombre, s, fam]) => {
       const mes = [...s.keys()].sort().at(-1);
       if (!mes) return '';
       const antes = `${+mes.slice(0, 4) - 1}${mes.slice(4)}`;
       const nominal = s.has(antes) ? s.get(mes) / s.get(antes) : null;
       const real = nominal && ipcMes.has(mes) && ipcMes.has(antes) ? nominal / (ipcMes.get(mes) / ipcMes.get(antes)) : null;
-      return `<tr><td>${nombre}</td><td>$ ${fmtNum(s.get(mes), 0)}</td><td>${_cfecha(mes)}</td>
+      return `<tr><td>${nombre}<div class="fuente">${htmlFuente(fam)}</div></td><td>${fam === 'cac' ? '' : '$ '}${fmtNum(s.get(mes), 0)}</td><td>${_cfecha(mes)}</td>
         <td>${_cfecha(antes)} a ${_cfecha(mes)}</td><td>${nominal ? _cpct((nominal - 1) * 100) : '—'}</td>
         ${real ? `<td style="color:var(${real >= 1 ? '--green' : '--red'})">${_cpct((real - 1) * 100)}</td>`
                : `<td>${ipcMes.has(mes) ? '—' : `falta el IPC de ${_cfecha(mes)}`}</td>`}</tr>`;
@@ -2203,7 +2326,9 @@ async function pintarTablaSalarios() {
         <tbody>${filas}</tbody></table></div>
       <p class="estado">Los 12 meses terminan en la fecha de cada dato, no hoy, y la inflación es la de esos mismos 12 meses.
       Los sectores son el sueldo bruto promedio que se pagó a los empleados privados en blanco, sin el efecto del
-      aguinaldo: salen con unos seis meses de atraso. No son el básico de convenio, que para la construcción está en UOCRA.</p>`;
+      aguinaldo: salen con unos seis meses de atraso. No son el básico de convenio, que para la construcción está en UOCRA.
+      El de comercio suma el básico y lo no remunerativo, sin antigüedad ni presentismo.</p>
+      ${htmlEscalas(comercio.at(-1), casas.at(-1))}`;
     cont.dataset.listo = '1';
   } catch (err) {
     cont.innerHTML = `<p class="estado error">No se pudo armar la tabla de sueldos (${err.message}).</p>`;
@@ -2211,6 +2336,157 @@ async function pintarTablaSalarios() {
 }
 
 function selProv() { return document.getElementById('sel-prov-materiales'); }
+
+// ── BUSCADOR INDEC (OBRA PÚBLICA) + DPO CORRIENTES ──────────────────────────
+// Juan, 24/12/2026: «un buscador de índices de construcción de INDEC y de
+// materiales, insumos». Son las dos bases de la redeterminación.
+// ⚠ NO SON LO MISMO: INDEC publica un ÍNDICE (base 100), la DPO un PRECIO en
+// pesos. Se comparan por cuánto varió cada uno, nunca por el número.
+// ⚠ Un mes sin número se dice; no se completa con el anterior.
+const OP_GRUPOS = {
+  ICC_MATERIALES: 'Materiales', ICC_MANO_OBRA: 'Mano de obra', ICC_INCISOS: 'Capítulos del costo de construcción',
+  ICC_EQUIPOS: 'Equipos', ICC_GASTOS: 'Gastos generales', ICC_SERVICIOS: 'Alquiler de máquinas',
+  IPIB_APERTURA: 'Precios mayoristas por producto', IPIB_INCISOS: 'Precios mayoristas, insumos del decreto',
+  DPO_ITEMS: 'Trabajos', DPO_MATERIALES: 'Materiales',
+};
+const OP_MAX = 60;
+let _opCatalogo = null, _opElegido = null, _opPuntos = [];
+
+function htmlBuscador(v) {
+  return `
+    <section class="ventana" id="ventana-${v.id}">
+      <p class="nota" style="margin-top:0"><strong>INDEC</strong>: índices de materiales, mano de obra y equipos para actualizar contratos de obra pública (base 100).
+        <strong>DPO Corrientes</strong>: precios en pesos de trabajos y materiales, hasta el último mes que nos pasaron.
+        ${htmlFuentes(['indec_op', 'dpo'])}</p>
+      <div class="controles">
+        <div class="campo"><label for="op-q">Qué buscás</label>
+          <input type="search" id="op-q" placeholder="cemento, hierro 10, 37440-11…" style="width:280px" autocomplete="off"></div>
+        <div class="campo"><label for="op-fuente">Fuente</label>
+          <select id="op-fuente"><option value="">INDEC y DPO</option><option value="indec">INDEC</option><option value="dpo">DPO Corrientes</option></select></div>
+        <div class="campo"><label for="op-grupo">Tipo</label><select id="op-grupo"><option value="">Todos</option></select></div>
+      </div>
+      <div class="estado" id="estado-${v.id}"></div>
+      <div class="tabla-wrap" style="max-height:340px;overflow:auto"><table class="tabla-resumen">
+        <thead><tr><th>Descripción</th><th>Fuente</th><th>Tipo</th><th>Código</th><th>Último valor</th><th>Mes</th></tr></thead>
+        <tbody id="op-tbody"></tbody></table></div>
+      <div id="op-detalle" hidden>
+        <h3 id="op-titulo" style="margin-top:20px"></h3>
+        <p class="estado" id="op-sub"></p>
+        <div class="chart-box"><canvas id="chart-${v.id}"></canvas></div>
+        <h3 style="margin-top:20px">Cuánto varió entre dos meses</h3>
+        <div class="controles">
+          <div class="campo"><label for="op-desde">Mes base</label><input type="month" id="op-desde"></div>
+          <div class="campo"><label for="op-hasta">Mes a comparar</label><input type="month" id="op-hasta"></div>
+          <div class="campo"><label for="op-monto">Monto a actualizar</label><input type="number" id="op-monto" placeholder="opcional" step="0.01" style="width:150px"></div>
+        </div>
+        <p id="op-resultado"></p>
+      </div>
+    </section>`;
+}
+
+const _opEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const _opValor = (x, v) => (v === null ? 'sin dato' : x.fuente === 'dpo' ? `$ ${fmtNum(v, 2)}` : fmtNum(v, 2));
+
+async function cargarBuscador() {
+  const estadoEl = document.getElementById('estado-buscador');
+  if (_opCatalogo) return;
+  estadoEl.classList.remove('error');
+  try {
+    const r = await pedir('/api/obra-publica/catalogo');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    _opCatalogo = (await r.json()).map(x => ({ ...x,
+      busca: _sinTildes(`${x.descripcion} ${x.codigo} ${x.rubro} ${OP_GRUPOS[x.grupo] || ''}`).toLowerCase() }));
+  } catch (err) {
+    estadoEl.textContent = `No se pudo traer el listado (${err.message}).`;
+    estadoEl.classList.add('error');
+    return;
+  }
+  const grupos = () => {
+    const f = document.getElementById('op-fuente').value;
+    const g = [...new Set(_opCatalogo.filter(x => !f || x.fuente === f).map(x => OP_GRUPOS[x.grupo] || x.grupo))].sort();
+    const sel = document.getElementById('op-grupo'), antes = sel.value;
+    sel.innerHTML = '<option value="">Todos</option>' + g.map(n => `<option>${n}</option>`).join('');
+    sel.value = g.includes(antes) ? antes : '';
+  };
+  grupos();
+  document.getElementById('op-q').oninput = opBuscar;
+  document.getElementById('op-grupo').onchange = opBuscar;
+  document.getElementById('op-fuente').onchange = () => { grupos(); opBuscar(); };
+  ['op-desde', 'op-hasta', 'op-monto'].forEach(id => { document.getElementById(id).oninput = opCalcular; });
+  document.getElementById('op-tbody').onclick = e => {
+    const b = e.target.closest('button[data-i]');
+    if (b) opElegir(_opCatalogo[+b.dataset.i]);
+  };
+  opBuscar();
+}
+
+function opBuscar() {
+  const palabras = _sinTildes(document.getElementById('op-q').value).toLowerCase().split(/\s+/).filter(Boolean);
+  const f = document.getElementById('op-fuente').value, g = document.getElementById('op-grupo').value;
+  const hay = _opCatalogo.map((x, i) => [x, i]).filter(([x]) => (!f || x.fuente === f)
+    && (!g || (OP_GRUPOS[x.grupo] || x.grupo) === g) && palabras.every(p => x.busca.includes(p)));
+  // Primero lo que tiene las palabras en la descripción (y no en medio del
+  // código); a igualdad, lo que empieza con lo buscado.
+  if (palabras.length) {
+    const puntaje = ([x]) => {
+      const d = _sinTildes(x.descripcion), ps = d.split(/[^a-z0-9ñ]+/);
+      return palabras.filter(p => ps.some(w => (/^\d+$/.test(p) ? w === p || w.replace(/[a-z]+$/, '') === p : w.startsWith(p)))).length * 2
+        + (d.startsWith(palabras[0]) ? 1 : 0) + (x.codigo === palabras.join(' ') ? 9 : 0);
+    };
+    const pts = new Map(hay.map(h => [h[1], puntaje(h)]));
+    hay.sort((a, b) => pts.get(b[1]) - pts.get(a[1]));
+  }
+  document.getElementById('estado-buscador').textContent = !hay.length ? 'No hay nada con eso. Probá con menos palabras.'
+    : `${hay.length.toLocaleString('es-AR')} ${hay.length === 1 ? 'resultado' : 'resultados'}${hay.length > OP_MAX ? `; se ven los primeros ${OP_MAX}, afiná la búsqueda` : ''}. Tocá uno para ver su historia.`;
+  document.getElementById('op-tbody').innerHTML = hay.slice(0, OP_MAX).map(([x, i]) => `<tr>
+    <td><button type="button" class="op-item" data-i="${i}">${_opEsc(x.descripcion)}</button></td>
+    <td>${x.fuente === 'dpo' ? 'DPO Corrientes' : 'INDEC'}</td>
+    <td>${OP_GRUPOS[x.grupo] || x.grupo}${x.origen ? ` · ${x.origen.toLowerCase()}` : ''}</td><td>${_opEsc(x.codigo)}</td>
+    <td>${_opValor(x, x.valor)}${x.valor !== null && x.unidad ? ` / ${_opEsc(x.unidad)}` : ''}${x.valor !== null && x.provisorio ? ' (provisorio)' : ''}</td>
+    <td>${x.periodo ? _cfecha(x.periodo.slice(0, 7)) : '—'}</td></tr>`).join('');
+}
+
+async function opElegir(x) {
+  _opElegido = x;
+  const sub = document.getElementById('op-sub');
+  document.getElementById('op-detalle').hidden = false;
+  document.getElementById('op-titulo').textContent = x.descripcion;
+  sub.textContent = 'Cargando…';
+  document.getElementById('op-resultado').textContent = '';
+  try {
+    const r = await pedir('/api/obra-publica/serie?' + new URLSearchParams({ fuente: x.fuente, grupo: x.grupo, codigo: x.codigo, origen: x.origen, cuadro: x.cuadro }));
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const puntos = await r.json();
+    if (_opElegido !== x) return;   // se tocó otro mientras tanto
+    _opPuntos = puntos;
+  } catch (err) { sub.textContent = `No se pudo traer la serie (${err.message}).`; return; }
+  const con = _opPuntos.filter(p => p.valor !== null);
+  dibujar('buscador', [{ label: x.fuente === 'dpo' ? `${x.descripcion} ($${x.unidad ? ` por ${x.unidad}` : ''})` : `${x.descripcion} (índice)`, puntos: con }]);
+  if (!con.length) { sub.textContent = 'La fuente no publicó ningún valor para este concepto.'; return; }
+  const sin = _opPuntos.length - con.length;
+  sub.innerHTML = `${con.length} meses con dato, de ${_cfecha(con[0].fecha.slice(0, 7))} a ${_cfecha(con.at(-1).fecha.slice(0, 7))}`
+    + (sin ? `; en ${sin} ${sin === 1 ? 'mes' : 'meses'} la fuente no publicó valor` : '') + `. ${htmlFuentes([x.fuente === 'dpo' ? 'dpo' : 'indec_op'])}`;
+  const d = document.getElementById('op-desde'), h = document.getElementById('op-hasta');
+  h.value = con.at(-1).fecha.slice(0, 7);
+  const anio = `${+h.value.slice(0, 4) - 1}${h.value.slice(4)}`;
+  d.value = con.some(p => p.fecha.startsWith(anio)) ? anio : con[0].fecha.slice(0, 7);
+  opCalcular();
+  document.getElementById('op-titulo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function opCalcular() {
+  const out = document.getElementById('op-resultado');
+  const d = document.getElementById('op-desde').value, h = document.getElementById('op-hasta').value;
+  if (!d || !h || !_opElegido) { out.textContent = ''; return; }
+  const de = m => _opPuntos.find(p => p.fecha.startsWith(m));
+  const a = de(d), b = de(h);
+  const falta = [[a, d], [b, h]].filter(([p]) => !p || p.valor === null).map(([, m]) => _cfecha(m));
+  if (falta.length) { out.textContent = `La fuente no tiene valor para ${falta.join(' ni ')}. Elegí otro mes.`; return; }
+  const coef = b.valor / a.valor, monto = Number(document.getElementById('op-monto').value);
+  out.innerHTML = `De ${_cfecha(d)} (${_opValor(_opElegido, a.valor)}) a ${_cfecha(h)} (${_opValor(_opElegido, b.valor)}): <b>${_cpct((coef - 1) * 100)}</b>, coeficiente <b>${fmtNum(coef, 4)}</b>.`
+    + (monto ? ` $ ${fmtNum(monto, 2)} pasan a <b>$ ${fmtNum(monto * coef, 2)}</b>.` : '')
+    + ([a, b].some(p => p.provisorio) ? ' Hay un valor provisorio: el INDEC todavía puede corregirlo.' : '');
+}
 
 // ── DÓLAR OFICIAL (subpestaña de Dólar) ─────────────────────────────────────
 // Juan, 05/12/2026: «una subpestaña en índices que sea dólar oficial, ponemos
@@ -2238,7 +2514,7 @@ function htmlDolarOficial(v) {
       <p class="nota" style="margin-top:0"><strong>A3500</strong>: la referencia del BCRA, un solo valor por día; la usan CAMARCO y los contratos en dólares.
         <strong>BNA divisa</strong>: la transferencia (importar un equipo, pagar afuera).
         <strong>BNA billete</strong>: el efectivo en ventanilla.
-        Todos son el cierre del día. Fuente: BCRA (variable 5) y Banco Nación (cotizaciones históricas).</p>
+        Todos son el cierre del día. ${htmlFuentes(['dolar:dolar_a3500', 'dolar:dolar_bna_divisa', 'dolar'])}</p>
       <div class="controles">
         <div class="campo"><label>Rango</label>${crearSelect(`sel-rango-${v.id}`, RANGOS, 'label', 'value')}</div>
         <div class="campo"><label>Mostrar</label>
@@ -2427,6 +2703,7 @@ const CATALOGO = [
   ['salarios:NO_REGISTRADO', 'Salarios INDEC · no registrado', 'Sueldos', 'nivel', 'negro informal'],
   ['smvm', 'Salario mínimo (SMVM)', 'Sueldos', 'nivel', 'vital movil sueldo'],
   ['haber_minimo', 'Jubilación mínima (sin bono)', 'Sueldos', 'nivel', 'haber anses jubilado'],
+  ...ESCALAS_SERIES.map(([id, n]) => [id, n, 'Sueldos', 'nivel', 'convenio paritaria escala casas particulares servicio domestico mucama']),
   ...SECTORES_SUELDO.map(([c, n]) => [`salario_sector:${c}`, `Sueldo promedio · ${n}`, 'Sueldos', 'nivel', 'salario empleados']),
   // Tasas
   ['badlar', 'BADLAR (bancos privados)', 'Tasas (% anual)', 'tasa', 'plazo fijo'],
@@ -2835,7 +3112,7 @@ async function cargarComparar() {
       const { p0, pN } = f;
       const nom = f.esTasa ? null : (pN.v / p0.v - 1) * 100;
       const crudo = datosVer[E.ver.indexOf(f.s.id)].at(-1);
-      return `<tr><td><span class="muestra" style="background:${f.color}"></span>${f.s.nombre}</td>
+      return `<tr><td><span class="muestra" style="background:${f.color}"></span>${f.s.nombre}<div class="fuente">${htmlFuente(f.s.id)}</div></td>
         <td>${_cfecha(p0.k)}</td><td>${_cnum(p0.v)}</td><td>${_cfecha(pN.k)}</td><td>${_cnum(pN.v)}</td>
         ${nom === null ? `<td>${_cnum(pN.v - p0.v, 1)} pts</td>` : celdaPct(nom)}
         ${sinAj ? '' : (f.esTasa ? '<td>—</td>' : celdaPct(real(f)))}
@@ -2871,8 +3148,8 @@ const GRUPOS = [
     ayuda: 'Todas las cotizaciones, y aparte el oficial: A3500 del BCRA y billete y divisa del Banco Nación.' },
   { id: 'g-precios', nombre: 'Inflación', hijos: ['ipc', 'rem'],
     ayuda: 'El IPC del INDEC y lo que esperan las consultoras (REM del BCRA).' },
-  { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'materiales'],
-    ayuda: 'Índices del costo de la construcción y los precios reales de nuestros proveedores.' },
+  { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'buscador', 'materiales'],
+    ayuda: 'Índices del costo de la construcción, el buscador de materiales e insumos del INDEC y la DPO, y los precios reales de nuestros proveedores.' },
   { id: 'g-manoobra', nombre: 'Mano de obra', hijos: ['uocra', 'manoobra', 'salarios', 'ripte'],
     ayuda: 'Jornales UOCRA, la hora con cargas sociales, los sueldos por sector, el salario mínimo y la jubilación mínima.' },
   { id: 'g-tasas', nombre: 'Tasas', hijos: ['financiamiento', 'certificados', 'mora'],
@@ -2883,7 +3160,7 @@ const GRUPOS = [
 const SUBNOMBRE = {
   dolar: 'Todos los dólares', dolaroficial: 'Oficial · A3500 y Nación',
   ipc: 'IPC (INDEC)', rem: 'Lo que se espera (REM)',
-  apymeco: 'Índices (APYMECO)', materiales: 'Precios de proveedores',
+  apymeco: 'Índices · CAMARCO, vial, APYMECO', buscador: 'Buscador INDEC y DPO', materiales: 'Precios de proveedores',
   uocra: 'UOCRA', manoobra: 'Hora con cargas', salarios: 'Salarios por sector', ripte: 'RIPTE',
   financiamiento: 'Tasas del mercado', certificados: 'Descuento de certificados', mora: 'Mora',
   obra: 'Cálculo de obra', redet: 'Redeterminación',
@@ -3273,6 +3550,7 @@ function pintarRangoMora() {
   el.textContent = `${t.nombre}: hay datos del ${t.desde} al ${t.hasta} `
     + `(${t.n.toLocaleString('es-AR')} días)`
     + (t.es_indice ? ' · es un ÍNDICE acumulado, no una TNA' : '');
+  pintarFuente(VENTANAS.find(v => v.esMora));
 }
 
 async function calcularMora() {

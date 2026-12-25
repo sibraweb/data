@@ -117,7 +117,7 @@ def frescura() -> list[dict]:
         "BNA_TASAS": "diaria", "CERT_BNA_TNA_GRANDES": "diaria", "CERT_BNA_TNA_MIPYME": "diaria",
         "CERT_BNA_IND_GRANDES": "diaria", "CERT_BNA_IND_MIPYME": "diaria",
         "SALARIO_SECTOR": "semestral", "SALARIO_SECTOR_BRUTO": "semestral",
-        "HABER_MINIMO": "trimestral",
+        "HABER_MINIMO": "trimestral", "CASAS_PARTICULARES": "trimestral",
     }
     cx = _conectar()
     try:
@@ -468,6 +468,63 @@ def leer_serie_ancha(serie: str) -> list[dict]:
     resultado = [por_fecha[f] for f in sorted(por_fecha.keys())]
     _cache_set(key, resultado)
     return resultado
+
+
+# ── Buscador INDEC (obra pública) + DPO Corrientes ──────────────────────────
+# Espejo en shared/sibra-indices-api.js (opCatalogo / opSerie).
+OP_FUENTES = {
+    # fuente: (conceptos, valores, columna del valor, columnas de la clave)
+    "indec": ("indec_op_conceptos", "indec_op_valores", "indice", ("grupo", "codigo", "origen", "cuadro")),
+    "dpo": ("dpo_conceptos", "dpo_valores", "precio", ("grupo", "codigo")),
+}
+
+
+def op_catalogo() -> list[dict]:
+    """Todos los conceptos de INDEC y DPO con su valor del último mes cargado.
+
+    ⚠ `valor` None = la fuente no publicó número ese mes (secreto estadístico en
+    INDEC, «s/c» en DPO). No se busca hacia atrás: decir el de otro mes como si
+    fuera el último es el error que una redeterminación paga."""
+    cached = _cache_get("ancha:op_catalogo")
+    if cached is not None:
+        return cached
+    out = []
+    with _conectar() as conn, conn.cursor() as cur:
+        for fuente, (conc, val, col, clave) in OP_FUENTES.items():
+            extra = "'' AS unidad, c.publicacion AS rubro, v.provisorio" if fuente == "indec" \
+                else "c.unidad, c.rubro, false AS provisorio"
+            on = " AND ".join(f"v.{k} = c.{k}" for k in clave)
+            cur.execute(f"""
+                WITH u AS (SELECT MAX(periodo) AS p FROM {val})
+                SELECT c.{", c.".join(clave)}, c.descripcion, {extra},
+                       u.p AS periodo, v.{col} AS valor
+                  FROM {conc} c CROSS JOIN u
+                  LEFT JOIN {val} v ON {on} AND v.periodo = u.p
+                 ORDER BY c.{", c.".join(clave)}""")
+            for r in cur.fetchall():
+                out.append({
+                    "fuente": fuente, "grupo": r["grupo"], "codigo": r["codigo"],
+                    "origen": r.get("origen") or "", "cuadro": r.get("cuadro") or "",
+                    "descripcion": r["descripcion"], "unidad": r["unidad"] or "", "rubro": r["rubro"] or "",
+                    "periodo": r["periodo"].isoformat() if r["periodo"] else None,
+                    "valor": float(r["valor"]) if r["valor"] is not None else None,
+                    "provisorio": bool(r["provisorio"]),
+                })
+    _cache_set("ancha:op_catalogo", out)
+    return out
+
+
+def op_serie(fuente: str, clave: dict) -> list[dict]:
+    """Todos los meses de un concepto, con los que no tienen número incluidos."""
+    _, val, col, cols = OP_FUENTES[fuente]
+    extra = "provisorio, NULL AS nota" if fuente == "indec" else "false AS provisorio, nota"
+    with _conectar() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT periodo, {col} AS valor, {extra} FROM {val} "
+                    f"WHERE {' AND '.join(k + ' = %s' for k in cols)} ORDER BY periodo",
+                    tuple(clave.get(k) or "" for k in cols))
+        return [{"fecha": r["periodo"].isoformat(),
+                 "valor": float(r["valor"]) if r["valor"] is not None else None,
+                 "provisorio": bool(r["provisorio"]), "nota": r["nota"]} for r in cur.fetchall()]
 
 
 def ultima_fecha(serie: str) -> str | None:
