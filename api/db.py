@@ -193,6 +193,9 @@ def _devolver(conn, db_url):
             conn.rollback()          # lo que no se confirmó se pierde, como al cerrarla
         if conn.autocommit:
             conn.autocommit = False
+        if conn.read_only is not None or conn.isolation_level is not None or conn.row_factory is not dict_row:
+            _cerrar(conn)            # la cambiaron: no vuelve al juego
+            return
     except Exception:
         _cerrar(conn)
         return
@@ -215,6 +218,12 @@ class _Prestada:
 
     def __getattr__(self, k):
         return getattr(self._c, k)
+
+    def __setattr__(self, k, v):
+        if k in ("_c", "_url", "_suelta"):
+            object.__setattr__(self, k, v)
+        else:
+            setattr(self._c, k, v)       # `cx.autocommit = True` llega a la conexión (y al devolverla se deshace)
 
     def __enter__(self):
         return self
