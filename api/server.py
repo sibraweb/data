@@ -2544,5 +2544,8 @@ if __name__ == "__main__":
     else:
         print("[server] schedulers propios APAGADOS — los dispara la consola "
               "(panel 8400). Para correrlos acá: SIBRA_SCHEDULERS=on")
-    print(f"[server] escuchando en http://0.0.0.0:{port}")
-    app.run(host="0.0.0.0", port=port, debug=False)
+    # Solo en esta PC (29/12/2026): la página entra por la puerta (/_indices) y los jobs y Obra por 127.0.0.1.
+    # Antes escuchaba en 0.0.0.0 sin pedir sesión: cualquiera de la red podía leer y llamar a /api/refrescar.
+    host = os.environ.get("INDICES_HOST", "127.0.0.1")
+    print(f"[server] escuchando en http://{host}:{port}")
+    app.run(host=host, port=port, debug=False)
