@@ -331,12 +331,44 @@ def exportar_indec(destino: Path) -> None:
          "SELECT grupo, codigo, origen, cuadro, periodo, foto, indice, provisorio "
          "FROM indec_op_revisiones ORDER BY periodo, foto, grupo, codigo"),
     ]
+    # Auditoría de la base, 29/12/2026 (MESA_DBA § 2.10): las tres tablas se bajaban enteras en cada corrida (~120 mil
+    # filas) para ver que el CSV no cambió. Ahora se mira antes la huella de cada tabla (sus contadores de escritura en
+    # pg_stat_user_tables, una fila) contra la que quedó anotada al lado del CSV la última vez: si es la misma y el
+    # CSV está, no se baja nada. Si cambió (o no hay nota), se exporta como siempre y se anota la huella nueva.
+    import json as _json
+    nota = destino / ".huellas_indec.json"
+    try:
+        anotadas = _json.loads(nota.read_text(encoding="utf-8")) if nota.exists() else {}
+    except Exception:
+        anotadas = {}
+    huellas = {}
+    try:
+        with db._conectar() as cx, cx.cursor() as cur:
+            cur.execute("SELECT s.relname AS t, s.n_tup_ins || ':' || s.n_tup_upd || ':' || s.n_tup_del || ':' || "
+                        "s.n_live_tup AS h FROM pg_stat_user_tables s WHERE s.schemaname = 'public' AND "
+                        "s.relname IN ('indec_op_conceptos', 'indec_op_valores', 'indec_op_revisiones')")
+            huellas = {r["t"]: r["h"] for r in cur.fetchall()}
+    except Exception as e:
+        print("   (sin huella de las tablas del INDEC: se exporta todo; %s)" % type(e).__name__)
     for nombre, cols, sql in consultas:
+        tabla = nombre[:-4]
+        h = huellas.get(tabla)
+        if h and anotadas.get(tabla) == h and (destino / nombre).exists():
+            print("   %-42s sin cambios en la base, no se baja" % nombre)
+            continue
         with db._conectar() as cx, cx.cursor() as cur:
             cur.execute(sql)
             filas = [{c: (v.isoformat() if hasattr(v, "isoformat") else v)
                       for c, v in r.items()} for r in cur.fetchall()]
         _escribir(destino, nombre, cols, filas)
+        if h:
+            anotadas[tabla] = h
+    if huellas:
+        try:
+            destino.mkdir(parents=True, exist_ok=True)
+            nota.write_text(_json.dumps(anotadas), encoding="utf-8")
+        except Exception:
+            pass
 
 
 TAREAS = {
