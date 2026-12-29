@@ -125,7 +125,119 @@ def _conectar():
             "(Project Settings -> Database -> Connection string, modo 'URI') "
             "del proyecto de Supabase."
         )
-    return psycopg.connect(db_url, row_factory=dict_row)
+    return _Prestada(_tomar(db_url))
+
+
+# ── Conexiones reusadas (auditoría de la base, 29/12/2026, MESA_DBA punto 5) ──────────────────────────────────────────
+# Antes cada lectura abría una conexión nueva a Supabase y la cerraba: 1,2 s de conectar (TCP, TLS y clave, desde acá
+# hasta us-east-2) más 0,4 s de la consulta. Ahora `_conectar()` presta una conexión de un juego chico y, al salir del
+# `with` (o con `close()`), hace lo mismo que psycopg (commit si salió bien, rollback si no) y la devuelve en vez de
+# cerrarla. Una que estuvo quieta más de `_POOL_PROBAR_S` se prueba con un `select 1` antes de prestarla; más de
+# `_POOL_OCIOSA_S`, se cierra.
+# Se usa el pooler de Supabase en modo transacción (6543, sin sentencias preparadas), igual que Obra: una conexión
+# quieta no ocupa un lugar del servidor. Índices no usa nada de sesión (ni SET, ni advisory locks, ni LISTEN).
+# Vía de escape: SIBRA_PG_MODO=sesion vuelve al 5432; OBRA_INDICES_POOL=0 vuelve a una conexión por lectura.
+import threading as _threading
+
+_POOL_MAX = int(os.environ.get("OBRA_INDICES_POOL", "2"))
+_POOL_OCIOSA_S = 90
+_POOL_PROBAR_S = 20
+_POOL: list = []                    # [(conexión, url, cuándo se devolvió)]
+_POOL_CANDADO = _threading.Lock()
+
+
+def _url_y_kw(db_url):
+    kw = {"row_factory": dict_row}
+    if os.environ.get("SIBRA_PG_MODO", "").strip().lower() != "sesion" and "pooler.supabase.com:5432" in db_url:
+        db_url = db_url.replace("pooler.supabase.com:5432", "pooler.supabase.com:6543")
+    if ":6543" in db_url:
+        kw["prepare_threshold"] = None
+    return db_url, kw
+
+
+def _tomar(db_url):
+    while True:
+        with _POOL_CANDADO:
+            i = next((k for k in range(len(_POOL) - 1, -1, -1) if _POOL[k][1] == db_url), None)
+            item = _POOL.pop(i) if i is not None else None
+        if item is None:
+            url, kw = _url_y_kw(db_url)
+            return psycopg.connect(url, **kw), db_url
+        conn, _u, cuando = item
+        quieta = time.time() - cuando
+        if conn.closed or quieta > _POOL_OCIOSA_S:
+            _cerrar(conn)
+            continue
+        if quieta > _POOL_PROBAR_S:
+            try:
+                conn.execute("select 1")
+                conn.rollback()
+            except Exception:
+                _cerrar(conn)
+                continue
+        return conn, db_url
+
+
+def _cerrar(conn):
+    try:
+        conn.close()
+    except Exception:
+        pass
+
+
+def _devolver(conn, db_url):
+    try:
+        if conn.closed or conn.broken:
+            return
+        if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+            conn.rollback()          # lo que no se confirmó se pierde, como al cerrarla
+        if conn.autocommit:
+            conn.autocommit = False
+    except Exception:
+        _cerrar(conn)
+        return
+    with _POOL_CANDADO:
+        # se tiran las vencidas y se guarda esta si hay lugar
+        for k in [k for k, it in enumerate(_POOL) if time.time() - it[2] > _POOL_OCIOSA_S][::-1]:
+            _cerrar(_POOL.pop(k)[0])
+        if len(_POOL) < _POOL_MAX:
+            _POOL.append((conn, db_url, time.time()))
+            return
+    _cerrar(conn)
+
+
+class _Prestada:
+    """La conexión prestada: se usa igual que la de psycopg (`with`, `cursor()`, `commit()`, `close()`)."""
+
+    def __init__(self, par):
+        self._c, self._url = par
+        self._suelta = False
+
+    def __getattr__(self, k):
+        return getattr(self._c, k)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, tipo, valor, tb):
+        try:
+            if not self._c.closed:
+                if tipo is None:
+                    self._c.commit()
+                else:
+                    self._c.rollback()
+        finally:
+            self.close()
+        return False
+
+    def close(self):
+        if not self._suelta:
+            self._suelta = True
+            _devolver(self._c, self._url)
+
+    @property
+    def closed(self):
+        return self._suelta or self._c.closed
 
 
 def _num(v):
