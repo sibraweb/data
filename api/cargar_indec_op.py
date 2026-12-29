@@ -53,6 +53,59 @@ def _conceptos(filas: list[dict]) -> list[dict]:
     return list(unicos.values())
 
 
+# ── Comparar sin bajar la tabla entera (auditoría de la base, 29/12/2026, MESA_DBA § 2.10) ──────────────────────────
+# Antes cada corrida bajaba `indec_op_valores` (58 mil filas) y la última foto de `indec_op_revisiones` enteras para
+# comparar, aunque el INDEC publica una vez por mes. Ahora la base devuelve una HUELLA por serie y año (md5 de sus
+# períodos, índices y marcas de provisorio) y se arma la misma huella con lo que trae el .xls. Solo se bajan, para
+# comparar fila por fila como siempre, los (serie, año) cuya huella no coincide. Una huella que no coincide por
+# redondeo solo hace bajar de más; si coincide, las filas son las mismas: el resultado es el de antes.
+from decimal import Decimal
+
+_CLAVE4 = ("grupo", "codigo", "origen", "cuadro")
+# El índice se escribe desde un float de Python y la base lo guarda con 15 cifras significativas: las dos huellas usan
+# eso (en la base, el número tal cual quedó guardado).
+_SQL_HUELLA = """md5(string_agg(periodo::text || '=' || coalesce(indice::text, 'N') || ':' ||
+                               coalesce(provisorio::text, 'N'), '|' ORDER BY periodo))"""
+
+
+def _txt_indice(v):
+    if v is None:
+        return "N"
+    try:
+        return str(Decimal(format(float(v), ".15g")))
+    except Exception:
+        return "?"                       # no coincide nunca: se compara fila por fila
+
+
+def _txt_prov(v):
+    return "N" if v is None else ("true" if v else "false")
+
+
+def _huellas_py(por_clave: dict) -> dict:
+    """{(grupo, codigo, origen, cuadro, año): md5} de {(grupo, codigo, origen, cuadro, periodo): (indice, prov)}."""
+    import hashlib
+    cubos: dict = {}
+    for (g, c, o, q, per), (ind, prov) in por_clave.items():
+        cubos.setdefault((g, c, o, q, int(str(per)[:4])), []).append(
+            "%s=%s:%s" % (str(per)[:10], _txt_indice(ind), _txt_prov(prov)))
+    return {k: hashlib.md5("|".join(sorted(v)).encode("utf-8")).hexdigest() for k, v in cubos.items()}
+
+
+def _cubos_distintos(cur, desde_sql: str, params: tuple, mias: dict, forzar: set) -> list:
+    """Los (serie, año) del archivo cuya huella en la base no es la misma (o que hay que mirar igual)."""
+    cur.execute(f"""SELECT grupo, codigo, origen, cuadro, extract(year from periodo)::int AS anio, {_SQL_HUELLA} AS h
+                      FROM ({desde_sql}) x GROUP BY 1, 2, 3, 4, 5""", params)
+    base = {(r["grupo"], r["codigo"], r["origen"], r["cuadro"], r["anio"]): r["h"] for r in cur.fetchall()}
+    return [k for k, h in mias.items() if k in forzar or base.get(k) != h]
+
+
+def _filtro_cubos(cubos: list) -> tuple[str, tuple]:
+    cols = list(zip(*cubos)) if cubos else [[], [], [], [], []]
+    return ("""(grupo, codigo, origen, cuadro, extract(year from periodo)::int) IN
+                 (SELECT * FROM unnest(%s::text[], %s::text[], %s::text[], %s::text[], %s::int[]))""",
+            tuple(list(c) for c in cols))
+
+
 def registrar_revision(filas: list[dict], foto: str) -> tuple[int, int, int]:
     """Guarda en `indec_op_revisiones` lo que esta publicación cambió respecto
     de la anterior. La primera foto entra entera (es la línea de base); las
@@ -73,14 +126,14 @@ def registrar_revision(filas: list[dict], foto: str) -> tuple[int, int, int]:
         if cur.fetchone()["n"]:
             print(f"⚠ ya hay revisiones con foto >= {foto}: no se registra nada.")
             return 0, 0, 0
-        cur.execute(
-            """SELECT DISTINCT ON (grupo, codigo, origen, cuadro, periodo)
-                      grupo, codigo, origen, cuadro, periodo, indice, provisorio
-                 FROM indec_op_revisiones
-                WHERE foto < %s
-                ORDER BY grupo, codigo, origen, cuadro, periodo, foto DESC""",
-            (foto,),
-        )
+        ultima = """SELECT DISTINCT ON (grupo, codigo, origen, cuadro, periodo)
+                           grupo, codigo, origen, cuadro, periodo, indice, provisorio
+                      FROM indec_op_revisiones
+                     WHERE foto < %s
+                     ORDER BY grupo, codigo, origen, cuadro, periodo, foto DESC"""
+        distintos = _cubos_distintos(cur, ultima, (foto,), _huellas_py(ahora), set())
+        filtro, pf = _filtro_cubos(distintos)
+        cur.execute(f"SELECT * FROM ({ultima}) x WHERE {filtro}", (foto,) + pf)
         # ⚠ EL FLAG VA EN LA COMPARACION, NO SOLO EL NUMERO. Comparando solo
         # `indice` se perdia el caso mas importante: el mes que pasa de
         # provisorio a definitivo SIN que INDEC le cambie el valor. Ese salto no
@@ -92,12 +145,15 @@ def registrar_revision(filas: list[dict], foto: str) -> tuple[int, int, int]:
         previo = {(r["grupo"], r["codigo"], r["origen"], r["cuadro"],
                    r["periodo"].isoformat()): (r["indice"], r["provisorio"])
                   for r in cur.fetchall()}
+        iguales = set(_huellas_py(ahora)) - set(distintos)     # (serie, año) idénticos a la última foto
 
         # Un mes que antes no existía NO es una corrección de INDEC: es dato
         # nuevo. Mezclarlos daba "9.639 series corregidas" cuando las corregidas
         # de verdad eran 11 y el resto eran los meses publicados desde entonces.
         nuevas, corregidas, confirmadas = [], 0, 0
         for clave, (indice, prov) in ahora.items():
+            if clave[:4] + (int(str(clave[4])[:4]),) in iguales:
+                continue                         # igual a la foto anterior: ni nuevo, ni corregido, ni confirmado
             conocido = clave in previo
             if conocido:
                 ind_ant, prov_ant = previo[clave]
@@ -146,15 +202,26 @@ def guardar(filas: list[dict]) -> tuple[int, int]:
     entero costaba 53 s por corrida para actualizar el 6 %.
     """
     conceptos = _conceptos(filas)
+    mias, repetidas = {}, set()
+    for f in filas:
+        clave = (f["grupo"], f["codigo"], f["origen"], f["cuadro"], f["periodo"])
+        if clave in mias:
+            repetidas.add(clave[:4] + (int(str(clave[4])[:4]),))     # repetida en el archivo: se mira fila por fila
+        mias[clave] = (f["indice"], f["provisorio"])
     with db._conectar() as cx, cx.cursor() as cur:
-        cur.execute("""SELECT grupo, codigo, origen, cuadro, periodo, indice, provisorio
-                         FROM indec_op_valores""")
+        tabla = "SELECT grupo, codigo, origen, cuadro, periodo, indice, provisorio FROM indec_op_valores"
+        distintos = _cubos_distintos(cur, tabla, (), _huellas_py(mias), repetidas)
+        filtro, pf = _filtro_cubos(distintos)
+        cur.execute(f"{tabla} WHERE {filtro}", pf)
         actual = {(r["grupo"], r["codigo"], r["origen"], r["cuadro"],
                    r["periodo"].isoformat()): (r["indice"], r["provisorio"])
                   for r in cur.fetchall()}
+        iguales = set(_huellas_py(mias)) - set(distintos)
         cambiadas = []
         for f in filas:
             clave = (f["grupo"], f["codigo"], f["origen"], f["cuadro"], f["periodo"])
+            if clave[:4] + (int(str(clave[4])[:4]),) in iguales:
+                continue                         # todo el año de esa serie está igual en la base
             previo = actual.get(clave)
             # El flag entra en la comparación igual que en `registrar_revision`:
             # un mes que pasa a definitivo sin cambiar de valor también se escribe.
