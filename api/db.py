@@ -35,21 +35,83 @@ _CACHE_TTL = 90  # segundos
 _CACHE_TTL_ANCHA = 600
 
 
+# Huella (auditoría de la base, 29/12/2026, MESA_DBA § 2.5): cuando una entrada vence, antes de volver a bajar la
+# serie entera se miran los contadores de escritura de sus tablas en `pg_stat_user_tables` (una fila por tabla, todas
+# en una consulta, como mucho cada `_HUELLA_CADA` s). Si no se movieron (nadie escribió, en ningún proceso: este
+# servidor, los jobs, Obra), la entrada sigue valiendo y se renueva. Si se movieron, se lee como siempre. La huella se
+# toma ANTES de leer el dato: una escritura en el medio la cambia y la próxima vez se relee. Sin huella, como antes.
+_TABLAS_DE = (                      # prefijo de la clave -> tablas que lee
+    ("ancha:op_catalogo", ("indec_op_conceptos", "indec_op_valores", "dpo_conceptos", "dpo_valores")),
+    ("simple:", ("series_valores", "indices_resumen_publico")),
+    ("ancha:", ("series_valores",)),
+    ("rem_pub", ("rem_publicaciones",)),
+    ("rem:", ("rem_forecast",)),
+    ("uocra_adicionales", ("uocra_adicionales",)),
+    ("materiales:", ("materiales_cotizaciones",)),
+    ("cotizaciones:", ("cotizaciones", "erp.entidades")),
+    ("vinculados:", ("vinculos_precios",)),
+)
+_TODAS = sorted({t for _p, ts in _TABLAS_DE for t in ts})
+_HUELLA_CADA = 30
+_HUELLA = {"t": 0.0, "d": None}     # contadores por tabla, leídos hace como mucho _HUELLA_CADA s
+_HUELLA_PEND: dict = {}             # clave -> huella tomada en el _cache_get que no encontró nada
+
+
+def _tablas_de(key: str):
+    for pref, ts in _TABLAS_DE:
+        if key.startswith(pref):
+            return ts
+    return None
+
+
+def _contadores():
+    if _HUELLA["d"] is None or time.time() - _HUELLA["t"] >= _HUELLA_CADA:
+        d = None
+        try:
+            regs = ", ".join("to_regclass('%s')" % (t if "." in t else "public." + t) for t in _TODAS)
+            with _conectar() as cx, cx.cursor() as cur:
+                cur.execute("SELECT s.relid::regclass::text AS t, s.n_tup_ins || ':' || s.n_tup_upd || ':' || "
+                            "s.n_tup_del || ':' || s.n_live_tup AS h FROM pg_stat_user_tables s "
+                            "WHERE s.relid = ANY(ARRAY[" + regs + "])")
+                d = {r["t"].removeprefix("public."): r["h"] for r in cur.fetchall()}
+        except Exception as e:
+            print(f"[db] huella del caché: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        _HUELLA.update(t=time.time(), d=d)
+    return _HUELLA["d"]
+
+
+def _huella(key: str):
+    ts = _tablas_de(key)
+    d = _contadores() if ts else None
+    if not d or any(t not in d for t in ts):
+        return None
+    return ",".join(d[t] for t in ts)
+
+
 def _cache_get(key: str):
     e = _CACHE.get(key)
     if e and (time.time() - e[1]) < (_CACHE_TTL_ANCHA if key.startswith("ancha:") else _CACHE_TTL):
         return e[0]
+    h = _huella(key)
+    if e and h is not None and len(e) > 2 and e[2] == h:
+        _CACHE[key] = (e[0], time.time(), h)      # nadie escribió: vale otro período
+        return e[0]
+    _HUELLA_PEND[key] = h
     return None
 
 
 def _cache_set(key: str, data):
-    _CACHE[key] = (data, time.time())
+    _CACHE[key] = (data, time.time(), _HUELLA_PEND.pop(key, None))
 
 
 def _cache_bust(*prefixes: str):
     for k in list(_CACHE.keys()):
         if any(k.startswith(p) for p in prefixes):
-            del _CACHE[k]
+            _CACHE.pop(k, None)
+    for k in list(_HUELLA_PEND.keys()):        # una lectura en curso que empezó antes de la carga no se guarda con
+        if any(k.startswith(p) for p in prefixes):   # la huella de antes
+            _HUELLA_PEND[k] = None
+    _HUELLA["d"] = None                         # la próxima huella se lee de nuevo
 
 
 def _conectar():
