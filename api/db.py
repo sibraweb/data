@@ -35,21 +35,83 @@ _CACHE_TTL = 90  # segundos
 _CACHE_TTL_ANCHA = 600
 
 
+# Huella (auditoría de la base, 29/12/2026, MESA_DBA § 2.5): cuando una entrada vence, antes de volver a bajar la
+# serie entera se miran los contadores de escritura de sus tablas en `pg_stat_user_tables` (una fila por tabla, todas
+# en una consulta, como mucho cada `_HUELLA_CADA` s). Si no se movieron (nadie escribió, en ningún proceso: este
+# servidor, los jobs, Obra), la entrada sigue valiendo y se renueva. Si se movieron, se lee como siempre. La huella se
+# toma ANTES de leer el dato: una escritura en el medio la cambia y la próxima vez se relee. Sin huella, como antes.
+_TABLAS_DE = (                      # prefijo de la clave -> tablas que lee
+    ("ancha:op_catalogo", ("indec_op_conceptos", "indec_op_valores", "dpo_conceptos", "dpo_valores")),
+    ("simple:", ("series_valores", "indices_resumen_publico")),
+    ("ancha:", ("series_valores",)),
+    ("rem_pub", ("rem_publicaciones",)),
+    ("rem:", ("rem_forecast",)),
+    ("uocra_adicionales", ("uocra_adicionales",)),
+    ("materiales:", ("materiales_cotizaciones",)),
+    ("cotizaciones:", ("cotizaciones", "erp.entidades")),
+    ("vinculados:", ("vinculos_precios",)),
+)
+_TODAS = sorted({t for _p, ts in _TABLAS_DE for t in ts})
+_HUELLA_CADA = 30
+_HUELLA = {"t": 0.0, "d": None}     # contadores por tabla, leídos hace como mucho _HUELLA_CADA s
+_HUELLA_PEND: dict = {}             # clave -> huella tomada en el _cache_get que no encontró nada
+
+
+def _tablas_de(key: str):
+    for pref, ts in _TABLAS_DE:
+        if key.startswith(pref):
+            return ts
+    return None
+
+
+def _contadores():
+    if _HUELLA["d"] is None or time.time() - _HUELLA["t"] >= _HUELLA_CADA:
+        d = None
+        try:
+            regs = ", ".join("to_regclass('%s')" % (t if "." in t else "public." + t) for t in _TODAS)
+            with _conectar() as cx, cx.cursor() as cur:
+                cur.execute("SELECT s.relid::regclass::text AS t, s.n_tup_ins || ':' || s.n_tup_upd || ':' || "
+                            "s.n_tup_del || ':' || s.n_live_tup AS h FROM pg_stat_user_tables s "
+                            "WHERE s.relid = ANY(ARRAY[" + regs + "])")
+                d = {r["t"].removeprefix("public."): r["h"] for r in cur.fetchall()}
+        except Exception as e:
+            print(f"[db] huella del caché: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        _HUELLA.update(t=time.time(), d=d)
+    return _HUELLA["d"]
+
+
+def _huella(key: str):
+    ts = _tablas_de(key)
+    d = _contadores() if ts else None
+    if not d or any(t not in d for t in ts):
+        return None
+    return ",".join(d[t] for t in ts)
+
+
 def _cache_get(key: str):
     e = _CACHE.get(key)
     if e and (time.time() - e[1]) < (_CACHE_TTL_ANCHA if key.startswith("ancha:") else _CACHE_TTL):
         return e[0]
+    h = _huella(key)
+    if e and h is not None and len(e) > 2 and e[2] == h:
+        _CACHE[key] = (e[0], time.time(), h)      # nadie escribió: vale otro período
+        return e[0]
+    _HUELLA_PEND[key] = h
     return None
 
 
 def _cache_set(key: str, data):
-    _CACHE[key] = (data, time.time())
+    _CACHE[key] = (data, time.time(), _HUELLA_PEND.pop(key, None))
 
 
 def _cache_bust(*prefixes: str):
     for k in list(_CACHE.keys()):
         if any(k.startswith(p) for p in prefixes):
-            del _CACHE[k]
+            _CACHE.pop(k, None)
+    for k in list(_HUELLA_PEND.keys()):        # una lectura en curso que empezó antes de la carga no se guarda con
+        if any(k.startswith(p) for p in prefixes):   # la huella de antes
+            _HUELLA_PEND[k] = None
+    _HUELLA["d"] = None                         # la próxima huella se lee de nuevo
 
 
 def _conectar():
@@ -63,7 +125,128 @@ def _conectar():
             "(Project Settings -> Database -> Connection string, modo 'URI') "
             "del proyecto de Supabase."
         )
-    return psycopg.connect(db_url, row_factory=dict_row)
+    return _Prestada(_tomar(db_url))
+
+
+# ── Conexiones reusadas (auditoría de la base, 29/12/2026, MESA_DBA punto 5) ──────────────────────────────────────────
+# Antes cada lectura abría una conexión nueva a Supabase y la cerraba: 1,2 s de conectar (TCP, TLS y clave, desde acá
+# hasta us-east-2) más 0,4 s de la consulta. Ahora `_conectar()` presta una conexión de un juego chico y, al salir del
+# `with` (o con `close()`), hace lo mismo que psycopg (commit si salió bien, rollback si no) y la devuelve en vez de
+# cerrarla. Una que estuvo quieta más de `_POOL_PROBAR_S` se prueba con un `select 1` antes de prestarla; más de
+# `_POOL_OCIOSA_S`, se cierra.
+# Se usa el pooler de Supabase en modo transacción (6543, sin sentencias preparadas), igual que Obra: una conexión
+# quieta no ocupa un lugar del servidor. Índices no usa nada de sesión (ni SET, ni advisory locks, ni LISTEN).
+# Vía de escape: SIBRA_PG_MODO=sesion vuelve al 5432; OBRA_INDICES_POOL=0 vuelve a una conexión por lectura.
+import threading as _threading
+
+_POOL_MAX = int(os.environ.get("OBRA_INDICES_POOL", "2"))
+_POOL_OCIOSA_S = 90
+_POOL_PROBAR_S = 20
+_POOL: list = []                    # [(conexión, url, cuándo se devolvió)]
+_POOL_CANDADO = _threading.Lock()
+
+
+def _url_y_kw(db_url):
+    kw = {"row_factory": dict_row}
+    if os.environ.get("SIBRA_PG_MODO", "").strip().lower() != "sesion" and "pooler.supabase.com:5432" in db_url:
+        db_url = db_url.replace("pooler.supabase.com:5432", "pooler.supabase.com:6543")
+    if ":6543" in db_url:
+        kw["prepare_threshold"] = None
+    return db_url, kw
+
+
+def _tomar(db_url):
+    while True:
+        with _POOL_CANDADO:
+            i = next((k for k in range(len(_POOL) - 1, -1, -1) if _POOL[k][1] == db_url), None)
+            item = _POOL.pop(i) if i is not None else None
+        if item is None:
+            url, kw = _url_y_kw(db_url)
+            return psycopg.connect(url, **kw), db_url
+        conn, _u, cuando = item
+        quieta = time.time() - cuando
+        if conn.closed or quieta > _POOL_OCIOSA_S:
+            _cerrar(conn)
+            continue
+        if quieta > _POOL_PROBAR_S:
+            try:
+                conn.execute("select 1")
+                conn.rollback()
+            except Exception:
+                _cerrar(conn)
+                continue
+        return conn, db_url
+
+
+def _cerrar(conn):
+    try:
+        conn.close()
+    except Exception:
+        pass
+
+
+def _devolver(conn, db_url):
+    try:
+        if conn.closed or conn.broken:
+            return
+        if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+            conn.rollback()          # lo que no se confirmó se pierde, como al cerrarla
+        if conn.autocommit:
+            conn.autocommit = False
+        if conn.read_only is not None or conn.isolation_level is not None or conn.row_factory is not dict_row:
+            _cerrar(conn)            # la cambiaron: no vuelve al juego
+            return
+    except Exception:
+        _cerrar(conn)
+        return
+    with _POOL_CANDADO:
+        # se tiran las vencidas y se guarda esta si hay lugar
+        for k in [k for k, it in enumerate(_POOL) if time.time() - it[2] > _POOL_OCIOSA_S][::-1]:
+            _cerrar(_POOL.pop(k)[0])
+        if len(_POOL) < _POOL_MAX:
+            _POOL.append((conn, db_url, time.time()))
+            return
+    _cerrar(conn)
+
+
+class _Prestada:
+    """La conexión prestada: se usa igual que la de psycopg (`with`, `cursor()`, `commit()`, `close()`)."""
+
+    def __init__(self, par):
+        self._c, self._url = par
+        self._suelta = False
+
+    def __getattr__(self, k):
+        return getattr(self._c, k)
+
+    def __setattr__(self, k, v):
+        if k in ("_c", "_url", "_suelta"):
+            object.__setattr__(self, k, v)
+        else:
+            setattr(self._c, k, v)       # `cx.autocommit = True` llega a la conexión (y al devolverla se deshace)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, tipo, valor, tb):
+        try:
+            if not self._c.closed:
+                if tipo is None:
+                    self._c.commit()
+                else:
+                    self._c.rollback()
+        finally:
+            self.close()
+        return False
+
+    def close(self):
+        if not self._suelta:
+            self._suelta = True
+            _devolver(self._c, self._url)
+
+    @property
+    def closed(self):
+        return self._suelta or self._c.closed
 
 
 def _num(v):

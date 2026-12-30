@@ -250,6 +250,9 @@ const API = (window.SIBRA_API_INDICES ?? (location.pathname.startsWith('/indices
 let MODO_SB = false;
 
 async function detectarBackend() {
+  // Dentro del sistema (la puerta pone SIBRA_API_INDICES): siempre nuestro servidor, nunca la web de Supabase
+  // (Juan, 29/12/2026). Si no contesta, se ve el error, no datos de otro lado.
+  if (window.SIBRA_API_INDICES) { MODO_SB = false; return false; }
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 2500);

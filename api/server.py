@@ -40,7 +40,6 @@ from pathlib import Path
 from apscheduler.schedulers.background import BackgroundScheduler
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
-from flask_cors import CORS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -62,7 +61,22 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 app = Flask(__name__, static_folder=None)
-CORS(app)
+# Sin CORS (29/12/2026, especialista): todo entra por la puerta (/_indices) o por 127.0.0.1 desde Obra y los jobs. Con
+# CORS abierto, una página cualquiera abierta en la dedicada podía pegarle al 8100 y refrescar o cargar.
+HOSTS_OK = {"127.0.0.1", "localhost"}
+
+
+@app.before_request
+def _solo_de_esta_pc():
+    host = (request.host or "").rsplit(":", 1)[0].strip("[]").lower()
+    if host not in HOSTS_OK:                       # DNS rebinding: otro nombre que apunta a 127.0.0.1
+        return jsonify({"detail": "Host no permitido."}), 403
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        # lo legítimo: la página por la puerta (mismo sitio, la puerta ya controló CSRF) u Obra y los jobs (sin Origin).
+        # Una página de otro sitio abierta en la dedicada manda «cross-site», y el navegador no deja cambiarlo.
+        sitio = request.headers.get("Sec-Fetch-Site", "")
+        if sitio in ("cross-site", "same-site") or (request.headers.get("Origin") and sitio != "same-origin"):
+            return jsonify({"detail": "Pedido de otro sitio."}), 403
 
 
 # Respuestas grandes comprimidas (09/12/2026, «fijémonos qué pasa con las consultas»): /api/series/dolar son
@@ -2665,5 +2679,8 @@ if __name__ == "__main__":
     else:
         print("[server] schedulers propios APAGADOS — los dispara la consola "
               "(panel 8400). Para correrlos acá: SIBRA_SCHEDULERS=on")
-    print(f"[server] escuchando en http://0.0.0.0:{port}")
-    app.run(host="0.0.0.0", port=port, debug=False)
+    # Solo en esta PC (29/12/2026): la página entra por la puerta (/_indices) y los jobs y Obra por 127.0.0.1.
+    # Antes escuchaba en 0.0.0.0 sin pedir sesión: cualquiera de la red podía leer y llamar a /api/refrescar.
+    host = os.environ.get("INDICES_HOST", "127.0.0.1")
+    print(f"[server] escuchando en http://{host}:{port}")
+    app.run(host=host, port=port, debug=False)

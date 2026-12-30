@@ -99,6 +99,31 @@ def conceptos_a_escribir(cur, conceptos: list[dict]) -> list[dict]:
             if previo.get((c["grupo"], c["codigo"])) != (c["descripcion"], c["unidad"] or "", c["rubro"] or "")]
 
 
+# La huella de una fila: período, precio tal cual quedó guardado (se escribe desde un float y la base lo guarda
+# con 15 cifras) y la nota entre comillas (NULL = N, para no confundirla con una nota vacía).
+_SQL_FILA = """periodo::text || '=' || coalesce(precio::text, 'N') || ':' || coalesce('"' || nota || '"', 'N')"""
+
+
+def _txt_precio(v):
+    if v is None:
+        return "N"
+    try:
+        from decimal import Decimal
+        return str(Decimal(format(float(v), ".15g")))
+    except Exception:
+        return "?"                           # no coincide nunca: se compara fila por fila
+
+
+def _huellas_py(mias: dict) -> dict:
+    """{(grupo, codigo, año): md5} de {(grupo, codigo, periodo): (precio, nota)}, igual que en la base."""
+    import hashlib
+    cubos: dict = {}
+    for (g, c, per), (precio, nota) in mias.items():
+        fila = "%s=%s:%s" % (str(per)[:10], _txt_precio(precio), "N" if nota is None else '"%s"' % nota)
+        cubos.setdefault((g, c, int(str(per)[:4])), []).append(hashlib.md5(fila.encode("utf-8")).hexdigest())
+    return {k: hashlib.md5("".join(sorted(v)).encode("utf-8")).hexdigest() for k, v in cubos.items()}
+
+
 def guardar(filas: list[dict], foto: str, aceptar: set[str], escribir: bool = True,
             solo_nuevos: bool = False) -> dict:
     """Deja la base igual a la planilla escribiendo solo lo que cambió.
@@ -126,25 +151,40 @@ def guardar(filas: list[dict], foto: str, aceptar: set[str], escribir: bool = Tr
         filas = [f for f in filas if (f["grupo"], f["codigo"]) not in bloqueados]
         conceptos = [c for c in conceptos if (c["grupo"], c["codigo"]) not in bloqueados]
 
-        # De a páginas: leer las 266.000 filas en un solo SELECT cortaba la
-        # conexión SSL (medido el 22/12/2026, en la segunda carga de la de 2020).
-        actual, ultima_clave = {}, ("", "", dt.date(1900, 1, 1))
-        while True:
+        # Auditoría de la base, 29/12/2026 (MESA_DBA § 2.10; Juan: «nada tiene que bajar más de lo necesario»):
+        # antes se bajaban las 266.000 filas de dpo_valores en cada carga para comparar. Ahora la base devuelve
+        # una huella por (grupo, código, año) y se arma la misma con la planilla; solo se bajan, para comparar
+        # fila por fila como siempre, los (grupo, código, año) que no coinciden. Si coincide, las filas de la
+        # base son exactamente las de la planilla: ahí no había nada que escribir.
+        mias, repetidas = {}, set()
+        for f in filas:
+            k = (f["grupo"], f["codigo"], f["periodo"])
+            if k in mias:
+                repetidas.add((k[0], k[1], int(str(k[2])[:4])))
+            mias[k] = (f["precio"], f["nota"])
+        hp = _huellas_py(mias)
+        cur.execute(f"""SELECT grupo, codigo, extract(year from periodo)::int AS anio,
+                               md5(string_agg(md5({_SQL_FILA}), '' ORDER BY md5({_SQL_FILA}))) AS h
+                          FROM dpo_valores GROUP BY 1, 2, 3""")
+        base_h = {(r["grupo"], r["codigo"], r["anio"]): r["h"] for r in cur.fetchall()}
+        distintos = [k for k, h in hp.items() if k in repetidas or base_h.get(k) != h]
+        iguales = set(hp) - set(distintos)
+        actual = {}
+        for i in range(0, len(distintos), 2000):
+            lote = distintos[i:i + 2000]
+            g, c, a = (list(x) for x in zip(*lote))
             cur.execute(
                 """SELECT grupo, codigo, periodo, precio, nota FROM dpo_valores
-                    WHERE (grupo, codigo, periodo) > (%s, %s, %s)
-                    ORDER BY grupo, codigo, periodo LIMIT 20000""", ultima_clave)
-            pagina = cur.fetchall()
-            if not pagina:
-                break
-            for r in pagina:
+                    WHERE (grupo, codigo, extract(year from periodo)::int) IN
+                          (SELECT * FROM unnest(%s::text[], %s::text[], %s::int[]))""", (g, c, a))
+            for r in cur.fetchall():
                 actual[(r["grupo"], r["codigo"], r["periodo"].isoformat())] = (r["precio"], r["nota"])
-            u = pagina[-1]
-            ultima_clave = (u["grupo"], u["codigo"], u["periodo"])
         nuevos, corregidos, retenidos, a_escribir = 0, 0, 0, []
         meses_nuevos: set[str] = set()
         for f in filas:
             clave = (f["grupo"], f["codigo"], f["periodo"])
+            if (clave[0], clave[1], int(str(clave[2])[:4])) in iguales:
+                continue                     # ese año de ese código está igual en la base
             prev = actual.get(clave)
             if prev is None:
                 nuevos += 1
