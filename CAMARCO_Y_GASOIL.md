@@ -14,16 +14,42 @@ pública: **los datos leídos no se commitean**. Lo controla `pruebas/test_solo_
   al lado del precio, 0 es el promedio municipal. El índice y la variación se calculan al mostrar y se cortan si cambia
   la estación: nunca se empalman dos estaciones.
 - **Provisorios:** `series_provisorios`, por mes. En gasoil, un mes es provisorio si lo es alguna de las ciudades.
-- **Meses corregidos por la fuente:** se pisan con `db.corregir_valores_ancha`, que deja constancia.
+- **Meses corregidos por la fuente:** se pisan con `db.sincronizar_ancha`, que deja constancia en `series_correcciones`.
+  Hace lo mismo que `corregir_valores_ancha`, pero compara en la base: bajan los conteos, no la serie.
 - **Solo lo nuevo:** si la fuente no republicó, no se baja nada (marca en `datos/`, que se anota después de guardar).
+
+## Dónde se ve
+Índices es un módulo interno del sistema de Obra (Juan, 30/12/2026): la página entra por la puerta y pide todo a
+`/_indices`, que va al server de 127.0.0.1. Lee cualquiera con lectura general; cargar o refrescar, solo administradores.
+Las pantallas usan `/api/interno/camarco` y `/api/interno/gasoil`. La página publicada en la web no las tiene.
 
 ## Primera carga
 No sale sola: con la serie vacía, los refrescos no escriben. Con el OK de Juan:
 
-    py api/cargar_camarco_gasoil.py              # lee y cuenta, no escribe
-    py api/cargar_camarco_gasoil.py --aplicar    # respalda las 3 tablas y carga
+    py api/cargar_camarco_gasoil.py              # lee las fuentes y cuenta; no abre la base
+    py api/cargar_camarco_gasoil.py --aplicar    # carga
 
-## Verlo y probarlo sin base
+Con `--aplicar`, primero cuenta en la base las filas de estas dos series. Tiene que dar cero: si hay alguna, respalda
+solo esas y para sin escribir. No baja tablas enteras. Los conteos de antes, después y los esperados quedan en
+`datos/respaldos/<fecha>_camarco-gasoil/conteos.json`.
+
+## Cuánto baja de la base
+Medido el 30/12/2026 contra un Postgres local con los datos completos, sin contar el cifrado de la conexión:
+
+| Qué | Bytes |
+|---|---|
+| Primera carga de las dos series | ~1.400 |
+| Refresco, la fuente no republicó | ~110 |
+| Refresco con mes nuevo y correcciones | ~450 por serie |
+| Abrir CAMARCO por primera vez, solo los insumos | ~258.000 |
+| Abrir Gasoil después de CAMARCO | ~118.000 |
+| Volver a abrir, si nadie escribió en `series_valores` | ~200 |
+
+Las pantallas leen la serie entera y la guardan en memoria. Cualquier escritura en `series_valores`, aunque sea de otra
+serie, hace que la próxima visita la baje de nuevo.
+
+## Verlo y probarlo sin la base real
     py pruebas/servidor_local.py                 # http://127.0.0.1:8199, con los CSV de datos/camarco_gasoil/
     py pruebas/test_camarco_gasoil.py
     py pruebas/test_solo_interno.py
+    PRUEBA_PG=postgresql://postgres@127.0.0.1:55439/postgres py pruebas/test_carga.py    # un Postgres local vacío

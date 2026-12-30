@@ -69,7 +69,8 @@ def preparar(datos: dict, provisorios: dict):
 
     def prohibido(*a, **k):
         raise SinBase("servidor de prueba: no hay base")
-    S.db._conectar = prohibido
+    S.db._conectar = S.db._tomar = prohibido      # ni la conexión ni el juego de conexiones reusadas
+    S.db._contadores = lambda: None                 # la huella del caché también consulta la base
     S.sheets.read_records = prohibido
     S.db.leer_serie_simple = S.db.leer_serie_ancha = lambda t: datos.get(t, [])
     S.db.meses_provisorios = lambda t: provisorios.get(t, set())

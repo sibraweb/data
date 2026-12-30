@@ -67,8 +67,8 @@ class Refresco(unittest.TestCase):
         lector = mock.Mock(COLUMNAS_SERIE=["GAS_OIL"])
         lector.fetch.return_value = (filas, ["m"])
         with mock.patch.object(S.db, "ultima_fecha", lambda t: None if serie_vacia else "2026-10-31"), \
-             mock.patch.object(S.db, "corregir_valores_ancha", return_value={"nuevos": 1, "corregidos": 0, "iguales": 0}) as c, \
-             mock.patch.object(S.db, "guardar_provisorios", return_value={"nuevos": 1, "cambios": 0}):
+             mock.patch.object(S.db, "sincronizar_ancha", return_value={"nuevos": 1, "corregidos": 0, "iguales": 0}) as c, \
+             mock.patch.object(S.db, "sincronizar_provisorios", return_value={"nuevos": 1, "cambios": 0}):
             S._refrescar_interna("CAMARCO_INSUMOS_VIALES", lector, "x")
         return lector, c
 

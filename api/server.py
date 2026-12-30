@@ -1691,9 +1691,10 @@ def refrescar_camarco_vial():
 
 def _guardar_interna(tab, columnas, filas, fuente) -> dict:
     """Agrega lo nuevo, CORRIGE los meses que la fuente cambió (con constancia en
-    `series_correcciones`) y anota cuáles siguen provisorios."""
-    r = db.corregir_valores_ancha(tab, filas, columnas, fuente, "la fuente cambió un mes ya publicado")
-    p = db.guardar_provisorios(tab, filas)
+    `series_correcciones`) y anota cuáles siguen provisorios. Compara la base:
+    bajan los conteos, nunca la serie."""
+    r = db.sincronizar_ancha(tab, filas, columnas, fuente, "la fuente cambió un mes ya publicado")
+    p = db.sincronizar_provisorios(tab, filas)
     if p.get("error"):
         print(f"[scheduler] {tab} provisorios: {p['error']}")
     _anotar(tab, r["nuevos"] + r["corregidos"])

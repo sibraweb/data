@@ -44,6 +44,7 @@ _TABLAS_DE = (                      # prefijo de la clave -> tablas que lee
     ("ancha:op_catalogo", ("indec_op_conceptos", "indec_op_valores", "dpo_conceptos", "dpo_valores")),
     ("simple:", ("series_valores", "indices_resumen_publico")),
     ("ancha:", ("series_valores",)),
+    ("provisorio:", ("series_provisorios",)),
     ("rem_pub", ("rem_publicaciones",)),
     ("rem:", ("rem_forecast",)),
     ("uocra_adicionales", ("uocra_adicionales",)),
@@ -1285,6 +1286,68 @@ def corregir_valores_ancha(serie: str, filas: list[dict], headers: list[str],
         conn.commit()
     _cache_bust(f"ancha:{serie}", f"simple:{serie}")
     return {"corregidos": len(correcciones), "nuevos": len(nuevos), "iguales": iguales}
+
+
+def sincronizar_ancha(serie: str, filas: list[dict], headers: list[str], fuente: str, motivo: str = "",
+                      fecha_col: str = "FECHA") -> dict:
+    """Lo mismo que `corregir_valores_ancha` (agrega lo que falta, y pisa lo que cambió dejando
+    constancia en `series_correcciones`), pero comparando EN LA BASE: suben los valores y bajan
+    solo los conteos, no la serie (Juan, 29/12/2026: «nada tiene que bajar más de lo necesario»).
+
+    ⚠ La constancia va antes que el dato y en la misma transacción, como en la otra.
+    """
+    celdas = {(col, f[fecha_col]): _num(f.get(col)) for f in filas if f.get(fecha_col) for col in headers}
+    celdas = [(c, f, v) for (c, f), v in celdas.items() if v is not None]
+    if not celdas:
+        return {"corregidos": 0, "nuevos": 0, "iguales": 0}
+    n = "unnest(%(c)s::text[], %(f)s::date[], %(v)s::float8[]) AS n(columna, fecha, valor)"
+    distinto = ("v.serie = %(serie)s AND v.columna = n.columna AND v.fecha = n.fecha "
+                "AND abs(v.valor - n.valor::numeric) > 0.01")
+    p = {"serie": serie, "fuente": fuente, "motivo": motivo,
+         "c": [x[0] for x in celdas], "f": [x[1] for x in celdas], "v": [x[2] for x in celdas]}
+    with _conectar() as conn, conn.cursor() as cur:
+        cur.execute(f"""INSERT INTO series_correcciones
+                               (serie, columna, fecha, valor_anterior, valor_nuevo, fuente, motivo)
+                        SELECT v.serie, v.columna, v.fecha, v.valor, n.valor, %(fuente)s, %(motivo)s
+                          FROM {n} JOIN series_valores v ON {distinto}""", p)
+        corregidos = cur.rowcount
+        if corregidos:
+            cur.execute(f"UPDATE series_valores v SET valor = n.valor FROM {n} WHERE {distinto}", p)
+            if cur.rowcount != corregidos:      # otro proceso escribió en el medio: no se confirma nada
+                raise RuntimeError(f"{serie}: se anotaron {corregidos} correcciones y se pisaron {cur.rowcount}")
+        cur.execute(f"""INSERT INTO series_valores (serie, columna, fecha, valor)
+                        SELECT %(serie)s, n.columna, n.fecha, n.valor FROM {n}
+                        ON CONFLICT (serie, columna, fecha) DO NOTHING""", p)
+        nuevos = cur.rowcount
+    _cache_bust(f"ancha:{serie}", f"simple:{serie}")
+    return {"corregidos": corregidos, "nuevos": nuevos, "iguales": len(celdas) - corregidos - nuevos}
+
+
+def sincronizar_provisorios(serie: str, filas: list[dict], foto: str | None = None) -> dict:
+    """Lo mismo que `guardar_provisorios` (solo los meses cuyo flag cambió), comparando EN LA
+    BASE: bajan los conteos, no los meses."""
+    ahora = {f["FECHA"]: bool(f["PROVISORIO"]) for f in filas if f.get("FECHA")}
+    if not ahora:
+        return {"nuevos": 0, "cambios": 0, "sin_cambio": 0}
+    foto = foto or _dt.date.today().isoformat()
+    with _conectar() as conn, conn.cursor() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM series_provisorios WHERE serie = %s AND foto > %s) AS hay", (serie, foto))
+        if cur.fetchone()["hay"]:
+            return {"nuevos": 0, "cambios": 0, "sin_cambio": 0, "error": f"ya hay fotos posteriores a {foto} para {serie}"}
+        cur.execute("""WITH d AS (
+                           SELECT n.fecha, n.provisorio, p.provisorio AS antes
+                             FROM unnest(%(f)s::date[], %(p)s::boolean[]) AS n(fecha, provisorio)
+                             LEFT JOIN LATERAL (SELECT provisorio FROM series_provisorios
+                                                 WHERE serie = %(serie)s AND fecha = n.fecha
+                                                 ORDER BY foto DESC LIMIT 1) p ON true
+                            WHERE p.provisorio IS DISTINCT FROM n.provisorio),
+                       i AS (INSERT INTO series_provisorios (serie, fecha, foto, provisorio)
+                             SELECT %(serie)s, fecha, %(foto)s::date, provisorio FROM d ON CONFLICT DO NOTHING)
+                       SELECT count(*) FILTER (WHERE antes IS NULL) AS nuevos, count(antes) AS cambios FROM d""",
+                    {"serie": serie, "foto": foto, "f": list(ahora), "p": list(ahora.values())})
+        r = cur.fetchone()
+    _cache_bust("provisorio")
+    return {"nuevos": r["nuevos"], "cambios": r["cambios"], "sin_cambio": len(ahora) - r["nuevos"] - r["cambios"]}
 
 
 def upsert_valores_ancha_bulk(serie: str, registros: list[dict], headers: list[str], fecha_col: str = "FECHA") -> int:
