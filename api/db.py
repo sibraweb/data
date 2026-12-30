@@ -261,6 +261,22 @@ def estado_provisorio(serie: str, fecha: str) -> bool | None:
     return None if r is None else bool(r["provisorio"])
 
 
+def meses_provisorios(serie: str) -> set[str]:
+    """Las fechas de `serie` que la fuente marca HOY como provisorias (la última foto de cada una).
+
+    ⚠ Que una fecha no esté acá no quiere decir «definitiva»: puede ser que la fuente no lo diga."""
+    key = f"provisorio:{serie}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    with _conectar() as cx, cx.cursor() as cur:
+        cur.execute("""SELECT DISTINCT ON (fecha) fecha, provisorio FROM series_provisorios
+                        WHERE serie = %s ORDER BY fecha, foto DESC""", (serie,))
+        out = {r["fecha"].isoformat() for r in cur.fetchall() if r["provisorio"]}
+    _cache_set(key, out)
+    return out
+
+
 def historia_provisorio(serie: str) -> list[dict]:
     """Cada periodo que salio provisorio y cuando lo vimos cerrar.
 

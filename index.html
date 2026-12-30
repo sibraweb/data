@@ -160,6 +160,17 @@
   .tarjeta .t-pie { font-size: 11px; color: var(--gray-700); margin-top: 6px; }
   .tarjeta.vieja { border-left-color: var(--gray-300); }
   .tarjeta.vieja .t-valor { color: var(--gray-700); }
+  /* CAMARCO y Gasoil (26/12/2026) */
+  #ventana-camarco .nota, #ventana-gasoil .nota { font-size: 13px; color: var(--gray-600, #555); margin: 8px 0 12px; }
+  button.tarjeta { border: 0; border-left: 3px solid var(--red); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  button.tarjeta:hover { background: var(--gray-100); }
+  table.tabla-resumen .izq { text-align: left; }
+  table.tabla-resumen tr.grupo td { background: var(--gray-100); font-weight: 600; }
+  table.tabla-resumen tr.elegida td { background: #EEF4FF; }
+  .int-metodos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+  .int-metodos p { font-size: 13px; margin: 0 0 8px; }
+  .int-metodos pre { font-size: 12.5px; background: var(--gray-100); padding: 10px; border-radius: 6px; white-space: pre-wrap; margin: 0 0 8px; }
+  .int-metodos a { font-size: 13px; color: var(--red); }
   .grupo-tarjetas { margin-bottom: 16px; }
   .grupo-tarjetas > h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--gray-700); margin: 0 0 8px; }
 
@@ -351,6 +362,8 @@ const FUENTES = {
   cpi_usa: ['BLS (Estados Unidos)', 'https://www.bls.gov/cpi/'],
   dolar: _DOLARAPI, 'dolar:dolar_a3500': _BCRA, 'dolar:dolar_bna_divisa': _BNA_COTIZ, 'dolar:dolar_bna_billete': _BNA_COTIZ,
   cac: ['CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/indicadores-de-costos/', 'iKiwi'],
+  camarco_insumos_viales: ['CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/indicador-vial/'],
+  gasoil_surtidor: ['Secretaría de Energía, Res. 314/2016', 'https://datos.energia.gob.ar/dataset/ae44cdea-0226-4a9d-8821-b32e719de6af'],
   camarco_vial: ['CAMARCO', 'https://www.camarco.org.ar/categorias_indicadores/indicador-vial/'],
   apymeco: ['APYMECO (La Plata)', 'https://www.apymeco.com.ar/indice.php'],
   icc_buenos_aires: ['INDEC', 'https://ikiwi.net.ar/indice-costo-construccion/buenos-aires/', 'iKiwi'],
@@ -484,6 +497,9 @@ const VENTANAS = [
   { id: 'dolaroficial', nombre: 'Dólar oficial', esDolarOficial: true, padre: 'dolar' },
   { id: 'ipc', nombre: 'IPC (INDEC)', familia: 'ipc_nivel', nombreSerie: 'IPC (INDEC) · índice nivel' },
   { id: 'buscador', nombre: 'Buscador INDEC y DPO', esBuscador: true },
+  // ⚠ soloInterno: no existen en la página publicada (ver quitarInternas).
+  { id: 'camarco', nombre: 'CAMARCO', esCamarco: true, soloInterno: true },
+  { id: 'gasoil', nombre: 'Gasoil', esGasoil: true, soloInterno: true },
   { id: 'materiales', nombre: 'Materiales', esMateriales: true },
   { id: 'apymeco', nombre: 'APYMECO', familia: 'apymeco', proyectable: true, esApymeco: true },
   { id: 'salarios', nombre: 'Salarios', familia: 'salarios:INDICE_TOTAL', esSalarios: true },
@@ -584,6 +600,8 @@ function render() {
   ventanasEl.innerHTML = VENTANAS.map((v, i) => {
     if (v.esDolarOficial) return htmlDolarOficial(v);
     if (v.esBuscador) return htmlBuscador(v);
+    if (v.esCamarco) return htmlCamarco(v);
+    if (v.esGasoil) return htmlGasoil(v);
     if (v.esComparar) return htmlComparar(v);
     if (v.esRedet) {
       return `
@@ -1938,6 +1956,8 @@ async function cargarVentana(v) {
 
   if (v.esDolarOficial) return cargarDolarOficial(v);
   if (v.esBuscador) return cargarBuscador();
+  if (v.esCamarco) return cargarCamarco(v);
+  if (v.esGasoil) return cargarGasoil(v);
   if (v.esComparar) return cargarComparar();
 
   if (v.esResumen) {
@@ -2742,6 +2762,322 @@ async function cargarDolarOficial(v) {
   }
 }
 
+// ── CAMARCO Y GASOIL (dentro de Construcción): SOLO USO INTERNO ─────────────
+// Juan aprobó la maqueta el 26/12/2026. De CAMARCO se publica únicamente el Indicador
+// Vial (26/09/2026), así que estas dos ventanas existen solo con el server local:
+// `quitarInternas` las saca de la página publicada, y sus rutas (/api/interno/…) no
+// tienen gemela en shared/sibra-indices-api.js. Lo controla pruebas/test_solo_interno.py.
+const INT_MESES = [['12', 'Último año'], ['36', 'Últimos 3 años'], ['60', 'Últimos 5 años'], ['9999', 'Todo']];
+const INT_COLORES = ['#1F6FEB', '#DA5C0C', '#2EA043', '#B08800', '#BE185D'];
+const CAM_SECCIONES = [['resumen', 'Todo junto'], ['costo', 'Costo de construcción y vial'], ['insumos', 'Insumos viales'],
+  ['cert', 'Certificados BNA'], ['mo', 'Cargas sociales'], ['met', 'Metodologías']];
+const CAM_GRUPO = { MANO_DE_OBRA_DIRECTA: 'Obreros', CAPATACES: 'Capataces' };
+const _camUrl = 'https://www.camarco.org.ar/';
+const CAM_METODOS = [
+  ['Costo de construcción (CAC)', 'Edificio torre de unos 5.100 m² en Capital Federal: subsuelo, planta baja y 14 pisos. Base diciembre de 2014 = 100. Mide costos: no incluye gastos generales ni financieros.',
+    'índice = costo del mes ÷ costo de dic-2014 × 100', 'wp-content/uploads/2020/11/METODOLOGIA-INDICADOR-CAC-base-100-Dic-2014-1.pdf'],
+  ['Indicador Vial', 'Obra tipo de 40 km por 7,20 m con 21 tareas. La metodología no publica rendimientos ni ponderaciones: el índice se lee, no se recalcula.',
+    'gastos generales 15 % · beneficio 5 %\nreparaciones = 75 % precio del equipo + 25 % mano de obra', 'wp-content/uploads/2020/11/Metodologia-de-calculo-obras-viales.pdf'],
+  ['Precios de insumos viales', 'Precios del último día del mes, sin IVA, al contado y puestos en fábrica: no traen el flete a Corrientes. Cada informe repite los meses anteriores y corrige los provisorios; vale siempre la edición más nueva.',
+    'variación = precio del mes ÷ precio del mes anterior − 1', 'categorias_indicadores/indicador-vial/'],
+  ['Descuento de certificados (BNA)', 'La tasa la fija el Banco Nación; CAMARCO la compila. Desde el 28/01/2026: TAMAR más 6,5 puntos para grandes y más 6 para MiPyME, leída 5 días hábiles antes. Capitaliza por día corrido.',
+    'TNM = TNA × 30 ÷ 365\ndiaria = (1 + TNM)^(1/30) − 1\ncoeficiente = índice final ÷ índice inicial', 'categorias_indicadores/tasas/'],
+  ['Cargas sociales y mano de obra', 'El coeficiente ya incluye las horas no trabajadas, el aguinaldo, el fondo de cese, la ropa y la ART promedio país. La ART de la empresa puede ser distinta.',
+    'hora CAMARCO = básico UOCRA × coeficiente ÷ 100', 'categorias_indicadores/cargas-sociales/'],
+];
+let _camDatos = null, _camSeccion = 'resumen', _gasDatos = null;
+
+function quitarInternas() {
+  for (let i = VENTANAS.length - 1; i >= 0; i--) {
+    if (!VENTANAS[i].soloInterno) continue;
+    GRUPOS.forEach(g => { g.hijos = g.hijos.filter(h => h !== VENTANAS[i].id); });
+    VENTANAS.splice(i, 1);
+  }
+}
+
+const _im = f => `${f.slice(5, 7)}/${f.slice(0, 4)}`;                       // '2026-11-30' -> 11/2026
+const _in = f => +f.slice(0, 4) * 12 + +f.slice(5, 7) - 1;                  // mes como número corrido
+const _iper = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
+const _idec = v => Math.abs(v) >= 1e4 ? 0 : Math.abs(v) >= 100 ? 1 : 2;
+const _ival = (pts, n) => pts.find(p => _in(p.fecha) === n)?.valor ?? null;
+const _iprov = p => p?.provisorio ? ' *' : '';
+const _iselect = (id, opciones, elegido) =>
+  `<select id="${id}">${opciones.map(([v, t]) => `<option value="${_opEsc(v)}"${v === elegido ? ' selected' : ''}>${_opEsc(t)}</option>`).join('')}</select>`;
+function _ivar(pts, meses) {
+  if (!pts.length) return null;
+  const u = pts.at(-1), a = _ival(pts, _in(u.fecha) - meses);
+  return a ? (u.valor / a - 1) * 100 : null;
+}
+// Los últimos N meses, contados desde el último dato de esa serie.
+const _icorte = (pts, meses) => pts.length ? pts.filter(p => _in(p.fecha) >= _in(pts.at(-1).fecha) - meses) : [];
+// Todas a 100 en el primer mes del período que tienen todas.
+function _ibase100(series, meses) {
+  const S = series.filter(s => s.puntos.length);
+  if (!S.length) return { series: [], base: null };
+  const fin = Math.max(...S.map(s => _in(s.puntos.at(-1).fecha)));
+  const ini = Math.max(fin - meses, ...S.map(s => _in(s.puntos[0].fecha)));
+  return { base: _iper(ini), series: S.map(s => {
+    const b = _ival(s.puntos, ini);
+    return { ...s, puntos: b ? s.puntos.filter(p => _in(p.fecha) >= ini).map(p => ({ ...p, valor: p.valor / b * 100 })) : [] };
+  }) };
+}
+
+// El gráfico de siempre (dibujar), por mes: no une huecos ni cambios de estación (`corta`),
+// y marca con punto hueco los meses de una estación de respaldo.
+function dibujarMeses(id, series, formato, desdeCero) {
+  const S = series.filter(s => s.puntos.length)
+    .map(s => ({ ...s, puntos: s.puntos.map(p => ({ ...p, fecha: p.fecha.slice(0, 7) })) }));
+  dibujar(id, S);
+  const ch = charts[id];
+  if (!S.length) return;
+  const meses = ch.data.labels;
+  ch.data.datasets.forEach((d, i) => {
+    const por = new Map(S[i].puntos.map(p => [p.fecha, p]));
+    d.borderColor = S[i].color || INT_COLORES[i % INT_COLORES.length];
+    d.spanGaps = false;
+    d.tension = 0;
+    d.pointBackgroundColor = '#fff';
+    d.pointRadius = meses.map(m => por.get(m)?.respaldo ? 4 : 0);
+    d.segment = { borderColor: c => por.get(meses[c.p1DataIndex])?.corta ? 'transparent' : undefined };
+  });
+  ch.data.labels = meses.map(_im);
+  ch.options.scales.y = { beginAtZero: !!desdeCero, ticks: { callback: x => Number(x).toLocaleString('es-AR') } };
+  ch.options.plugins.tooltip.callbacks.label = it => it.raw === null ? null : `${it.dataset.label}: ${formato(it.raw)}`;
+  ch.update();
+}
+
+function htmlCamarco(v) {
+  const sec = (k, html) => `<div id="cam-${k}" hidden>${html}</div>`;
+  const rango = k => `<div class="campo"><label for="cam-rango-${k}">Período</label>${_iselect(`cam-rango-${k}`, INT_MESES, '36')}</div>`;
+  return `
+    <section class="ventana" id="ventana-${v.id}">
+      <div class="botonera-ajuste" id="cam-secciones" style="margin-bottom:12px">${CAM_SECCIONES.map(([k, t]) => `<button type="button" data-sec="${k}">${t}</button>`).join('')}</div>
+      <div class="estado" id="estado-${v.id}"></div>
+      ${sec('resumen', `<h3>Lo que publica la Cámara Argentina de la Construcción</h3>
+        <p class="nota">Último dato de cada cosa. Tocá una ficha para ver la serie.</p>
+        <div class="tarjetas" id="cam-fichas"></div>`)}
+      ${sec('costo', `<h3>Costo de construcción e Indicador Vial</h3>
+        <div class="controles">${rango('costo')}</div>
+        <div class="chart-box"><canvas id="chart-cam-costo"></canvas></div>
+        <p class="nota" id="cam-costo-nota"></p>
+        <div class="tabla-wrap"><table class="tabla-resumen"><thead id="cam-costo-thead"></thead><tbody id="cam-costo-tbody"></tbody></table></div>`)}
+      ${sec('insumos', `<h3>Precios medios de insumos viales</h3>
+        <p class="nota">Los precios con los que CAMARCO calcula el Indicador Vial. Según su metodología son del último día del mes,
+          <strong>sin IVA</strong>, al contado y puestos en fábrica: no traen el flete a Corrientes.</p>
+        <div class="controles"><div class="campo"><label for="cam-insumo">Insumo</label><select id="cam-insumo"></select></div>${rango('insumos')}</div>
+        <div class="chart-box"><canvas id="chart-cam-insumos"></canvas></div>
+        <div class="tabla-wrap"><table class="tabla-resumen"><thead><tr><th>Insumo</th><th>Unidad</th><th>Último</th><th>Mes</th><th>1 mes</th><th>12 meses</th></tr></thead>
+          <tbody id="cam-insumos-tbody"></tbody></table></div>
+        <p class="nota">* Provisorio: CAMARCO lo puede corregir. El dólar, el jornal del oficial y las cargas sociales de ese informe ya están en Dólar y en Mano de obra.</p>`)}
+      ${sec('cert', `<h3>Descuento de certificados de obra, Banco Nación</h3>
+        <p class="nota">Tasa nominal anual del primer día de cada mes. La fija el Banco Nación; CAMARCO la compila.</p>
+        <div class="controles">${rango('cert')}<div class="campo"><label>&nbsp;</label><button type="button" data-ir="certificados">Calcular un descuento</button></div></div>
+        <div class="chart-box"><canvas id="chart-cam-cert"></canvas></div><p class="nota" id="cam-cert-ultimo"></p>`)}
+      ${sec('mo', `<h3>De qué está hecho el coeficiente de cargas sociales</h3>
+        <div class="controles"><div class="campo"><label for="cam-grupo">Grupo</label>${_iselect('cam-grupo', Object.entries(CAM_GRUPO), 'MANO_DE_OBRA_DIRECTA')}</div>
+          <div class="campo"><label>&nbsp;</label><button type="button" data-ir="manoobra">Ver la hora con cargas</button></div></div>
+        <div class="tabla-wrap"><table class="tabla-resumen"><thead><tr><th>Concepto</th><th>Incidencia %</th></tr></thead><tbody id="cam-cargas-tbody"></tbody></table></div>
+        <h3 style="margin-top:20px">Cómo cambió</h3>
+        <div class="tabla-wrap"><table class="tabla-resumen"><thead><tr><th>Grupo</th><th>Vigencia</th><th>Coeficiente %</th></tr></thead><tbody id="cam-coef-tbody"></tbody></table></div>`)}
+      ${sec('met', `<div class="int-metodos">${CAM_METODOS.map(([t, d, f, u]) => `<div class="tarjeta"><div class="t-nombre">${t}</div><p>${d}</p><pre>${f}</pre>
+        <a href="${_camUrl}${u}" target="_blank" rel="noopener">Documento de CAMARCO</a></div>`).join('')}</div>`)}
+      <p class="fuente">${htmlFuentes(['camarco_insumos_viales', 'cac', 'cert_bna_tna_grandes'])} Uso interno: CAMARCO no autoriza reproducir sus informes.</p>
+    </section>`;
+}
+
+function htmlGasoil(v) {
+  return `
+    <section class="ventana" id="ventana-${v.id}">
+      <p class="nota" style="margin-top:0">Pesos por litro <strong>con IVA</strong>, horario diurno. Promedio de cada mes según los días que rigió cada precio.
+        Una estación por ciudad: Shell en todas, salvo Formosa, que es Axion porque ninguna Shell informa allá. ${htmlFuentes(['gasoil_surtidor'])}</p>
+      <div class="controles">
+        <div class="campo"><label for="gas-grado">Gasoil</label>${_iselect('gas-grado', [['G2', 'Grado 2 (común)'], ['G3', 'Grado 3 (premium)']], 'G2')}</div>
+        <div class="campo"><label for="gas-modo">Mostrar</label>${_iselect('gas-modo', [['precio', 'Precio'], ['indice', 'Evolución · base 100'], ['variacion', 'Variación mensual']], 'precio')}</div>
+        <div class="campo"><label for="gas-rango">Período</label>${_iselect('gas-rango', INT_MESES, '36')}</div>
+      </div>
+      <div class="estado" id="estado-${v.id}"></div>
+      <div class="chart-box"><canvas id="chart-${v.id}"></canvas></div>
+      <p class="nota" id="gas-nota"></p>
+      <h3 style="margin-top:20px">Comparación entre ciudades</h3>
+      <div class="controles"><div class="campo"><label for="gas-mes">Mes</label><select id="gas-mes"></select></div></div>
+      <div class="tabla-wrap"><table class="tabla-resumen"><thead><tr><th>Ciudad</th><th>Con IVA</th><th>Sin IVA</th><th>1 mes</th><th>12 meses</th><th>Contra Corrientes</th><th class="izq">Estación</th></tr></thead><tbody id="gas-ciudades-tbody"></tbody></table></div>
+      <h3 style="margin-top:20px">Mes a mes</h3>
+      <div class="controles"><div class="campo"><label for="gas-ciudad">Ciudad</label><select id="gas-ciudad"></select></div></div>
+      <div class="tabla-wrap"><table class="tabla-resumen"><thead><tr><th>Mes</th><th>Con IVA</th><th>Índice</th><th>1 mes</th><th class="izq">Estación</th></tr></thead><tbody id="gas-meses-tbody"></tbody></table></div>
+      <p class="nota">* Mes provisorio: en alguna ciudad todavía no hubo una carga después de fin de mes, y una tardía puede cambiar el promedio.</p>
+      <h3 style="margin-top:20px">Contra el gas oil de CAMARCO</h3>
+      <p class="nota">Se comparan variaciones, no precios: el de CAMARCO es sin IVA y puesto en fábrica.</p>
+      <div class="chart-box"><canvas id="chart-gas-camarco"></canvas></div>
+      <p class="nota" id="gas-camarco-nota"></p>
+    </section>`;
+}
+
+async function _pedirInterno(ruta) {
+  const r = await pedir(ruta);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+
+async function cargarCamarco(v) {
+  const est = document.getElementById(`estado-${v.id}`);
+  try {
+    _camDatos = await _pedirInterno('/api/interno/camarco');
+  } catch (err) {
+    est.textContent = `No se pudieron traer los datos de CAMARCO (${err.message}).`;
+    est.classList.add('error');
+    return;
+  }
+  const hay = _camDatos.insumos.some(i => i.puntos.length);
+  est.textContent = hay ? '' : 'Los insumos viales todavía no tienen datos: falta la primera carga.';
+  const sel = document.getElementById('cam-insumo'), antes = sel.value || 'GAS_OIL';
+  sel.innerHTML = [...new Set(_camDatos.insumos.map(i => i.grupo))].map(g => `<optgroup label="${g}">${_camDatos.insumos.filter(i => i.grupo === g)
+    .map(i => `<option value="${i.columna}">${i.nombre}</option>`).join('')}</optgroup>`).join('');
+  sel.value = antes;
+  camPintar();
+}
+
+function camPintar() {
+  if (!_camDatos) return;
+  const $ = id => document.getElementById(id), d = _camDatos;
+  CAM_SECCIONES.forEach(([k]) => { $(`cam-${k}`).hidden = k !== _camSeccion; });
+  document.querySelectorAll('#cam-secciones button').forEach(b => b.classList.toggle('activo', b.dataset.sec === _camSeccion));
+  const meses = () => +$(`cam-rango-${_camSeccion}`).value;
+
+  if (_camSeccion === 'resumen') {
+    const ficha = (sec, nombre, valor, pie) => `<button type="button" class="tarjeta" data-sec="${sec}"><div class="t-nombre">${nombre}</div>
+      <div class="t-valor${valor ? '' : ' sindato'}">${valor || 'Sin datos'}</div><div class="t-pie">${pie}</div></button>`;
+    const serie = (sec, nombre, pts) => { const u = pts.at(-1);
+      return ficha(sec, nombre, u && fmtNum(u.valor, _idec(u.valor)), u ? `${_im(u.fecha)}${_iprov(u)} · 1 mes ${fmtPct(_ivar(pts, 1))} · 12 meses ${fmtPct(_ivar(pts, 12))}` : ''); };
+    const ins = c => d.insumos.find(i => i.columna === c);
+    const [gr, mi] = d.certificados.map(c => c.ultimo);
+    const coef = d.coeficientes.filter(c => c.grupo === 'MANO_DE_OBRA_DIRECTA').at(-1);
+    $('cam-fichas').innerHTML = serie('costo', 'Costo de construcción (CAC)', d.costo[0].puntos)
+      + serie('costo', 'Indicador Vial, sin gastos financieros', d.costo[3].puntos)
+      + ['GAS_OIL', 'CEMENTO_ASFALTICO', 'MOTONIVELADORA'].map(c => serie('insumos', `${ins(c).nombre}, ${ins(c).unidad}`, ins(c).puntos)).join('')
+      + ficha('cert', 'Descuento de certificados, MiPyME', mi && `${fmtNum(mi.valor)} %`, mi && gr ? `TNA al ${_cfecha(mi.fecha)} · grandes ${fmtNum(gr.valor)} %` : '')
+      + ficha('mo', 'Coeficiente de cargas, obreros', coef && `${fmtNum(coef.coeficiente_pct)} %`, coef ? `desde ${_im(coef.vigencia)}` : 'No se pudo leer el archivo de Drive')
+      + ficha('met', 'Metodologías', String(CAM_METODOS.length), 'qué mide cada número y su cuenta');
+  }
+  if (_camSeccion === 'costo') {
+    const { series, base } = _ibase100(d.costo.map((s, i) => ({ label: s.nombre, puntos: s.puntos, color: INT_COLORES[i] })), meses());
+    dibujarMeses('cam-costo', series, x => fmtNum(x, 1));
+    $('cam-costo-nota').textContent = `${base ? `Base ${_im(base)} = 100. ` : ''}CAC: edificio tipo en Capital Federal. Vial: obra tipo de 40 km. * Provisorio.`;
+    $('cam-costo-thead').innerHTML = `<tr><th>Mes</th>${d.costo.map(s => `<th>${s.nombre}</th>`).join('')}</tr>`;
+    const fin = Math.max(...d.costo.flatMap(s => s.puntos.length ? [_in(s.puntos.at(-1).fecha)] : []));
+    $('cam-costo-tbody').innerHTML = !isFinite(fin) ? '' : Array.from({ length: 12 }, (_, k) => fin - k).map(n => `<tr><td>${_im(_iper(n))}</td>${d.costo.map(s => {
+      const p = s.puntos.find(q => _in(q.fecha) === n); return `<td>${p ? fmtNum(p.valor, 1) + _iprov(p) : '—'}</td>`; }).join('')}</tr>`).join('');
+  }
+  if (_camSeccion === 'insumos') {
+    const el = d.insumos.find(i => i.columna === $('cam-insumo').value);
+    dibujarMeses('cam-insumos', [{ label: `${el.nombre}, ${el.unidad}`, puntos: _icorte(el.puntos, meses()) }], x => fmtNum(x, _idec(x)));
+    let grupo = null;
+    $('cam-insumos-tbody').innerHTML = d.insumos.map(i => {
+      const u = i.puntos.at(-1), tasa = i.unidad.startsWith('%'), cab = i.grupo !== grupo ? `<tr class="grupo"><td colspan="6">${i.grupo}</td></tr>` : '';
+      grupo = i.grupo;
+      const pct = n => tasa ? '<td>—</td>' : celdaPct(_ivar(i.puntos, n));
+      return `${cab}<tr${i === el ? ' class="elegida"' : ''}><td><button type="button" class="op-item" data-insumo="${i.columna}">${i.nombre}</button></td><td>${i.unidad}</td>
+        <td>${u ? fmtNum(u.valor, _idec(u.valor)) + _iprov(u) : '—'}</td><td>${u ? _im(u.fecha) : '—'}</td>${pct(1)}${pct(12)}</tr>`;
+    }).join('');
+  }
+  if (_camSeccion === 'cert') {
+    dibujarMeses('cam-cert', d.certificados.map(c => ({ label: c.nombre, puntos: _icorte(c.puntos, meses()) })), x => `${fmtNum(x)} %`, true);
+    $('cam-cert-ultimo').textContent = d.certificados.filter(c => c.ultimo).map(c => `${c.nombre}: ${fmtNum(c.ultimo.valor)} % al ${_cfecha(c.ultimo.fecha)}`).join(' · ');
+  }
+  if (_camSeccion === 'mo') {
+    const items = d.cargas.filter(i => i.grupo === $('cam-grupo').value);
+    $('cam-cargas-tbody').innerHTML = items.map(i => `<tr${i.clase !== 'sumando' ? ' class="grupo"' : ''}><td>${_opEsc(`${i.item || ''} ${i.concepto || ''}`.trim())}</td><td>${fmtNum(i.incidencia_pct)}</td></tr>`).join('')
+      || '<tr><td colspan="2">No se pudo leer el archivo de cargas sociales de Drive.</td></tr>';
+    $('cam-coef-tbody').innerHTML = [...d.coeficientes].reverse().map(c => `<tr><td>${CAM_GRUPO[c.grupo] || c.grupo}</td><td>${_im(c.vigencia)}</td><td>${fmtNum(c.coeficiente_pct)}</td></tr>`).join('');
+  }
+}
+
+async function cargarGasoil(v) {
+  const est = document.getElementById(`estado-${v.id}`);
+  try {
+    _gasDatos = await _pedirInterno('/api/interno/gasoil');
+  } catch (err) {
+    est.textContent = `No se pudieron traer los precios del gasoil (${err.message}).`;
+    est.classList.add('error');
+    return;
+  }
+  const hay = Object.values(_gasDatos.series.G2).some(s => s.length);
+  est.textContent = hay ? '' : 'El gasoil todavía no tiene datos: falta la primera carga.';
+  const sel = document.getElementById('gas-ciudad');
+  if (!sel.options.length) sel.innerHTML = _gasDatos.ciudades.map(c => `<option>${c}</option>`).join('');
+  gasPintar(v.id);
+}
+
+function gasPintar(id) {
+  if (!_gasDatos) return;
+  const $ = x => document.getElementById(x), d = _gasDatos;
+  const grado = $('gas-grado').value, modo = $('gas-modo').value, rango = +$('gas-rango').value;
+  const S = d.series[grado], con = d.ciudades.filter(c => S[c].length);
+  const est = n => d.estaciones[n] || { nombre: `Estación ${n}`, bandera: '' };
+  const nombreEst = p => `${_opEsc(est(p.estacion).nombre)}${est(p.estacion).bandera ? ` (${est(p.estacion).bandera})` : ''}${p.respaldo ? ' <strong>· respaldo</strong>' : ''}`;
+  if (!con.length) { dibujar(id, []); dibujar('gas-camarco', []); $('gas-ciudades-tbody').innerHTML = $('gas-meses-tbody').innerHTML = ''; return; }
+
+  // gráfico principal
+  const fin = Math.max(...con.map(c => _in(S[c].at(-1).fecha)));
+  const ini = Math.max(fin - rango, modo === 'indice' ? Math.max(...con.map(c => _in(S[c][0].fecha))) : 0);
+  dibujarMeses(id, con.map(c => {
+    let pts = S[c].filter(p => _in(p.fecha) >= ini), b = pts.find(p => _in(p.fecha) === ini);
+    if (modo === 'indice') pts = b ? pts.filter(p => p.tramo === b.tramo).map(p => ({ ...p, valor: p.indice / b.indice * 100 })) : [];
+    else if (modo === 'variacion') pts = pts.filter(p => p.variacion !== null).map(p => ({ ...p, valor: p.variacion }));
+    else pts = pts.map((p, i) => ({ ...p, valor: p.precio, corta: i > 0 && p.tramo !== pts[i - 1].tramo }));
+    return { label: `${c} (${est(S[c].at(-1).estacion).bandera || 'promedio'})`, puntos: pts, color: INT_COLORES[d.ciudades.indexOf(c)] };
+  }), x => modo === 'precio' ? `$ ${fmtNum(x)}` : modo === 'indice' ? fmtNum(x, 1) : fmtPct(x));
+  const atras = con.filter(c => _in(S[c].at(-1).fecha) < fin);
+  $('gas-nota').textContent = [
+    modo === 'indice' ? `Base ${_im(_iper(ini))} = 100. Si cambia la estación, la línea se corta ahí.` : '',
+    ...atras.map(c => `${c} llega a ${_im(S[c].at(-1).fecha)}: su estación no tiene cargas que confirmen los meses siguientes.`),
+    con.some(c => S[c].some(p => p.respaldo && _in(p.fecha) >= ini)) ? 'Los puntos huecos son meses con una estación de respaldo.' : '',
+  ].filter(Boolean).join(' ');
+
+  // comparación de un mes: por defecto, el último que tienen todas
+  const comun = _iper(Math.min(...con.map(c => _in(S[c].at(-1).fecha)))), selMes = $('gas-mes');
+  const mes = selMes.dataset.elegido || comun;
+  selMes.innerHTML = Array.from({ length: Math.min(60, fin - _in(S[con[0]][0].fecha) + 1) }, (_, k) => _iper(fin - k))
+    .map(m => `<option value="${m}"${m === mes ? ' selected' : ''}>${_im(m)}</option>`).join('');
+  const en = (c, n) => S[c].find(p => _in(p.fecha) === n), n = _in(mes), ref = S.Corrientes.length ? en('Corrientes', n) : null;
+  $('gas-ciudades-tbody').innerHTML = d.ciudades.map(c => {
+    const p = en(c, n), u = S[c].at(-1);
+    if (!p) return `<tr><td>${c}</td><td>sin dato</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="izq">${u ? `Último: ${_im(u.fecha)}, $ ${fmtNum(u.precio)}` : '—'}</td></tr>`;
+    const a = en(c, n - 12);
+    return `<tr><td>${c}</td><td>${fmtNum(p.precio)}${_iprov(p)}</td><td>${fmtNum(p.precio / 1.21)}</td>${celdaPct(p.variacion)}
+      ${celdaPct(a && a.tramo === p.tramo ? (p.indice / a.indice - 1) * 100 : null)}<td>${ref && c !== 'Corrientes' ? fmtPct((p.precio / ref.precio - 1) * 100) : '—'}</td><td class="izq">${nombreEst(p)}</td></tr>`;
+  }).join('');
+  $('gas-meses-tbody').innerHTML = S[$('gas-ciudad').value].slice(-24).reverse().map(p =>
+    `<tr><td>${_im(p.fecha)}</td><td>${fmtNum(p.precio)}${_iprov(p)}</td><td>${fmtNum(p.indice, 1)}</td>${celdaPct(p.variacion)}<td class="izq">${nombreEst(p)}</td></tr>`).join('');
+
+  // contra CAMARCO: siempre Corrientes, el tramo de estación vigente
+  const cor = S.Corrientes, tramo = cor.at(-1)?.tramo;
+  const cmp = _ibase100([{ label: `Surtidor Corrientes, ${grado === 'G2' ? 'grado 2' : 'grado 3'}`, puntos: cor.filter(p => p.tramo === tramo).map(p => ({ fecha: p.fecha, valor: p.indice })) },
+    { label: 'Gas oil de CAMARCO', puntos: d.camarco }], rango);
+  dibujarMeses('gas-camarco', cmp.series, x => fmtNum(x, 1));
+  $('gas-camarco-nota').textContent = cmp.series.length < 2 ? 'Falta una de las dos series.' : `Base ${_im(cmp.base)} = 100.`;
+}
+
+function iniciarInternas() {
+  if (!document.getElementById('ventana-camarco')) return;      // página publicada
+  const irA = s => { _camSeccion = s; camPintar(); };
+  document.getElementById('ventana-camarco').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b?.dataset.sec) irA(b.dataset.sec);
+    if (b?.dataset.ir) activarVentana(b.dataset.ir);
+    if (b?.dataset.insumo) {
+      document.getElementById('cam-insumo').value = b.dataset.insumo;
+      camPintar();
+      document.getElementById('cam-insumos').scrollIntoView();
+    }
+  });
+  document.getElementById('ventana-camarco').addEventListener('change', camPintar);
+  document.getElementById('ventana-gasoil').addEventListener('change', e => {
+    if (e.target.id === 'gas-mes') e.target.dataset.elegido = e.target.value;
+    gasPintar('gasoil');
+  });
+}
+
 // ── COMPARAR: cualquier índice contra cualquier otro ────────────────────────
 // Juan, 05/12/2026: «quiero que sea muy intuitiva para cualquiera que la mire,
 // y también la posibilidad de cruzar cualquier índice con cualquier otro».
@@ -3258,7 +3594,7 @@ const GRUPOS = [
     ayuda: 'Todas las cotizaciones, y aparte el oficial: A3500 del BCRA y billete y divisa del Banco Nación.' },
   { id: 'g-precios', nombre: 'Inflación', hijos: ['ipc', 'rem'],
     ayuda: 'El IPC del INDEC y lo que esperan las consultoras (REM del BCRA).' },
-  { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'buscador', 'materiales'],
+  { id: 'g-construccion', nombre: 'Construcción', hijos: ['apymeco', 'camarco', 'gasoil', 'buscador', 'materiales'],
     ayuda: 'Índices del costo de la construcción, el buscador de materiales e insumos del INDEC y la DPO, y los precios reales de nuestros proveedores.' },
   { id: 'g-manoobra', nombre: 'Mano de obra', hijos: ['uocra', 'manoobra', 'salarios', 'ripte'],
     ayuda: 'Jornales UOCRA, la hora con cargas sociales, los sueldos por sector, el salario mínimo y la jubilación mínima.' },
@@ -3270,7 +3606,7 @@ const GRUPOS = [
 const SUBNOMBRE = {
   dolar: 'Todos los dólares', dolaroficial: 'Oficial · A3500 y Nación',
   ipc: 'IPC (INDEC)', rem: 'Lo que se espera (REM)',
-  apymeco: 'Índices · CAMARCO, vial, APYMECO', buscador: 'Buscador INDEC y DPO', materiales: 'Precios de proveedores',
+  apymeco: 'Índices · CAMARCO, vial, APYMECO', camarco: 'CAMARCO', gasoil: 'Gasoil', buscador: 'Buscador INDEC y DPO', materiales: 'Precios de proveedores',
   uocra: 'UOCRA', manoobra: 'Hora con cargas', salarios: 'Salarios por sector', ripte: 'RIPTE',
   financiamiento: 'Tasas del mercado', certificados: 'Descuento de certificados', mora: 'Mora',
   obra: 'Cálculo de obra', redet: 'Redeterminación',
@@ -3380,6 +3716,7 @@ async function init() {
   document.getElementById('horasm2-tbody')?.addEventListener('input', calcularHorasM2);
 
   iniciarComparar();
+  iniciarInternas();
   activarVentana(location.hash.startsWith('#comparar') ? 'comparar' : 'resumen');
 }
 
@@ -3389,6 +3726,7 @@ async function init() {
 (async function arrancar() {
   await detectarBackend();
   if (MODO_SB) {
+    quitarInternas();
     await SibraSB.ensureLogin();
     const el = document.getElementById('estado-sync');
     if (el) {

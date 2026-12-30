@@ -70,13 +70,16 @@ def _en_base(serie):
 def _fuentes():
     from scrapers import (argentinadatos, bcra, cauciones, dolares, icc,
                           ripte, salarios, salarios_sector, smvm, tim, uocra,
-                          camarco_vial, casas_particulares, comercio)
+                          camarco_vial, casas_particulares, comercio,
+                          camarco_insumos_viales, gasoil_surtidor)
     return [
         ("RIPTE",       "RIPTE",       ripte.fetch_serie),
         ("SMVM",        "SMVM",        smvm.fetch_serie),
         ("UOCRA",       "UOCRA",       lambda: uocra.fetch_uocra(releer=True)),
         ("SALARIOS",    "SALARIOS",    salarios.fetch_salarios),
         ("CAMARCO VIAL", "CAMARCO_VIAL", camarco_vial.fetch),
+        ("INSUMOS VIAL", "CAMARCO_INSUMOS_VIALES", lambda: camarco_insumos_viales.fetch(forzar=True)[0]),
+        ("GASOIL",      "GASOIL_SURTIDOR", lambda: gasoil_surtidor.fetch(forzar=True)[0]),
         ("COMERCIO", "COMERCIO", comercio.fetch),
         ("CASAS PARTICULARES", "CASAS_PARTICULARES", casas_particulares.fetch),
         ("SUELDO SECTOR", "SALARIO_SECTOR", salarios_sector.fetch_sectores),

@@ -54,8 +54,8 @@ from rem_estimaciones import construir_curva_mensual, resumen_por_anio
 from rem_historial import CANTIDAD as REM_HISTORIAL_N, armar_publicacion, fechas_publicaciones
 from resumen import resumen_serie
 from resumen import variacion as calcular_variacion
-from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, camarco_vial, casas_particulares, cauciones, comercio, cpi_usa,
-                      dolares, icc, indec_obra_publica, investing, mav, ripte,
+from scrapers import (apymeco, argentinadatos, bcra, bcra_rem, bna_cotizaciones, camarco, camarco_insumos_viales, camarco_vial, casas_particulares, cauciones, comercio, cpi_usa,
+                      dolares, gasoil_surtidor, icc, indec_obra_publica, investing, mav, ripte,
                       salarios, salarios_sector, smvm, tim, uocra, yahoo)
 
 load_dotenv()
@@ -227,6 +227,11 @@ SERIES_MULTI_COLUMNA = {
     "casas_particulares": {"tab": "CASAS_PARTICULARES", "fecha_col": "FECHA", "columnas": casas_particulares.COLUMNAS},
     "camarco_vial": {"tab": "CAMARCO_VIAL", "fecha_col": "FECHA",
                      "columnas": ["SIN_GF", "CON_GF"]},
+    # ⚠ SOLO USO INTERNO, las dos (ver SERIES_INTERNAS).
+    "camarco_insumos_viales": {"tab": "CAMARCO_INSUMOS_VIALES", "fecha_col": "FECHA",
+                               "columnas": camarco_insumos_viales.COLUMNAS_SERIE},
+    "gasoil_surtidor": {"tab": "GASOIL_SURTIDOR", "fecha_col": "FECHA",
+                        "columnas": gasoil_surtidor.COLUMNAS_PRECIO},
     # "uocra:OFICIAL", "uocra:SERENO", etc. — para la calculadora de mano de
     # obra / redeterminación, que necesita el básico de CUALQUIER categoría
     # (no solo "Oficial", que es la única que vive en SERIES).
@@ -261,6 +266,12 @@ SERIES_MULTI_COLUMNA = {
                              "AVALADO_CORTO_USD", "GARANTIZADO_CORTO_USD", "NO_GARANTIZADO_CORTO_USD",
                              "AVALADO_CORTO_DL", "GARANTIZADO_CORTO_DL", "NO_GARANTIZADO_CORTO_DL"]},
 }
+
+# Series que NO salen del servidor interno: ni en la página publicada, ni en el resumen
+# público, ni en los exportes. De CAMARCO se publica únicamente el Indicador Vial (Juan,
+# 26/09/2026); los insumos viales y el gasoil son para nosotros (Juan, 26/12/2026).
+# Lo controla pruebas/test_solo_interno.py: sumarlas a una lista pública hace fallar la prueba.
+SERIES_INTERNAS = {"CAMARCO_INSUMOS_VIALES", "GASOIL_SURTIDOR"}
 
 # Series que son TASAS (% anual), no índices de nivel. La distinción importa:
 # la variación porcentual de una tasa engaña — BADLAR de 30 % a 35 % es
@@ -360,6 +371,7 @@ SERIES_ANCHAS_SUPABASE = {
     "ICC_CABA", "ICC_BUENOS_AIRES", "ICC_CORDOBA", "ICC_SANTA_FE",
     "RIPTE", "CAUCION", "CHEQUES", "PAGARES",
     "COMERCIO", "CASAS_PARTICULARES", "CAMARCO_VIAL", "BNA_TASAS", "SALARIO_SECTOR", "SALARIO_SECTOR_BRUTO",
+    "CAMARCO_INSUMOS_VIALES", "GASOIL_SURTIDOR",
 }
 SERIES_EN_SUPABASE = SERIES_SIMPLES_SUPABASE | SERIES_ANCHAS_SUPABASE
 REM_EN_SUPABASE = True
@@ -1467,7 +1479,8 @@ def publicar_resumen():
     # publicación anterior (se calcula contra la última fecha de cada serie, no contra hoy)
     # y la página lee la última: no se vuelve a leer todo para escribir lo mismo
     # (15/12/2026). Suelto, por HTTP, publica siempre.
-    if SERIES_CON_NUEVOS is not None and not SERIES_CON_NUEVOS and not RELEER_TODO:
+    # Las internas no están en el resumen: que sumen un mes no es motivo para republicarlo.
+    if SERIES_CON_NUEVOS is not None and not (SERIES_CON_NUEVOS - SERIES_INTERNAS) and not RELEER_TODO:
         print("[scheduler] RESUMEN público: sin datos nuevos en ninguna serie, "
               "queda la publicación anterior")
         return
@@ -1660,6 +1673,48 @@ def refrescar_camarco_vial():
     r = db.guardar_provisorios("CAMARCO_VIAL", serie)
     print(f"[scheduler] CAMARCO_VIAL +{n} valores (hasta {serie[-1]['FECHA']}) · "
           f"provisorios: {r['nuevos']} nuevos, {r['cambios']} cambios")
+
+
+def _guardar_interna(tab, columnas, filas, fuente) -> dict:
+    """Agrega lo nuevo, CORRIGE los meses que la fuente cambió (con constancia en
+    `series_correcciones`) y anota cuáles siguen provisorios."""
+    r = db.corregir_valores_ancha(tab, filas, columnas, fuente, "la fuente cambió un mes ya publicado")
+    p = db.guardar_provisorios(tab, filas)
+    if p.get("error"):
+        print(f"[scheduler] {tab} provisorios: {p['error']}")
+    _anotar(tab, r["nuevos"] + r["corregidos"])
+    print(f"[scheduler] {tab} +{r['nuevos']} valores, {r['corregidos']} corregidos (hasta {filas[-1]['FECHA']}) · "
+          f"provisorios: {p['nuevos']} nuevos, {p['cambios']} cambios")
+    return {**r, "provisorios": p}
+
+
+def _refrescar_interna(tab, lector, fuente):
+    """⚠ LA PRIMERA CARGA NO SE HACE SOLA. Con la serie vacía no escribe nada: la primera va
+    a mano, con respaldo y el OK de Juan (`cargar_camarco_gasoil.py --aplicar`). Así
+    desplegar el código no carga la base en la próxima corrida de todas las fuentes."""
+    if db.ultima_fecha(tab) is None:        # antes de salir a internet
+        print(f"[scheduler] {tab}: falta la primera carga (cargar_camarco_gasoil.py); no se escribió nada")
+        return
+    filas, marca = lector.fetch(releer=RELEER_TODO)
+    if not filas:
+        print(f"[scheduler] {tab}: sin novedad, la fuente no republicó")
+        return
+    _guardar_interna(tab, lector.COLUMNAS_SERIE, filas, fuente)
+    lector.anotar(marca)                    # después de guardar: si la base falla, se vuelve a leer
+
+
+FUENTE_INTERNA = {"CAMARCO_INSUMOS_VIALES": "CAMARCO, evolución de precios de insumos viales",
+                  "GASOIL_SURTIDOR": "Secretaría de Energía, Res. 314/2016"}
+
+
+def refrescar_camarco_insumos_viales():
+    """Precios medios de insumos viales de CAMARCO, del PDF mensual. SOLO USO INTERNO."""
+    _refrescar_interna("CAMARCO_INSUMOS_VIALES", camarco_insumos_viales, FUENTE_INTERNA["CAMARCO_INSUMOS_VIALES"])
+
+
+def refrescar_gasoil_surtidor():
+    """Gasoil en surtidor por ciudad (Secretaría de Energía, Res. 314/2016). SOLO USO INTERNO."""
+    _refrescar_interna("GASOIL_SURTIDOR", gasoil_surtidor, FUENTE_INTERNA["GASOIL_SURTIDOR"])
 
 
 def refrescar_salarios():
@@ -2116,6 +2171,8 @@ FUENTES_MANUALES = {
     "merval": refrescar_merval,
     "cac": refrescar_cac,
     "camarco_vial": refrescar_camarco_vial,
+    "camarco_insumos_viales": refrescar_camarco_insumos_viales,
+    "gasoil_surtidor": refrescar_gasoil_surtidor,
     "comercio": refrescar_comercio,
     "casas_particulares": refrescar_casas_particulares,
     "apymeco": refrescar_apymeco,
@@ -2161,6 +2218,7 @@ _SERIE_DE_FUENTE = {
     "bna_tasas": ("BNA_TASAS", "DESCUBIERTO_NO_SOLICITADO"),
     "certificados": ("CERT_BNA_TNA_GRANDES", "_"),
     "camarco_vial": ("CAMARCO_VIAL", "SIN_GF"),
+    "camarco_insumos_viales": ("CAMARCO_INSUMOS_VIALES", "GAS_OIL"), "gasoil_surtidor": ("GASOIL_SURTIDOR", "CORRIENTES_G2"),
     "comercio": ("COMERCIO", "ADMINISTRATIVO_A"), "casas_particulares": ("CASAS_PARTICULARES", "GENERALES_HORA_CON"),
     "smvm": ("SMVM", "_"), "haber_minimo": ("HABER_MINIMO", "_"),
     "salarios_sector": ("SALARIO_SECTOR", "TOTAL"),
@@ -2250,6 +2308,8 @@ def iniciar_scheduler():
     sched.add_job(refrescar_comercio, "interval", days=7)
     sched.add_job(refrescar_casas_particulares, "interval", days=7)
     sched.add_job(refrescar_camarco_vial, "cron", day="22,28,30", hour=9)
+    sched.add_job(refrescar_camarco_insumos_viales, "cron", day="22,28,30", hour=9, minute=20)
+    sched.add_job(refrescar_gasoil_surtidor, "interval", days=7)
 
     # Diario — foto de la pantalla Resumen a la Sheet pública (después de que
     # ya corrieron los refrescos del día, para llevarse el dato más nuevo).
@@ -2401,6 +2461,67 @@ def mano_de_obra():
             ("camarco_cargas_sociales_coeficiente.csv", bool(coef)),
             ("arca_bases_imponibles.csv", bool(topes)),
         ) if not hay],
+    })
+
+
+# ── CAMARCO y gasoil: pantallas de uso interno ──────────────────────────────
+#
+# ⚠ ESTAS DOS RUTAS NO TIENEN GEMELA en shared/sibra-indices-api.js, a propósito: ese
+# archivo es el lector de la página publicada. Ver SERIES_INTERNAS.
+
+def _mensual(tab, columna, provisorios=frozenset()):
+    return [{"fecha": str(f["FECHA"])[:10], "valor": float(f[columna]), "provisorio": str(f["FECHA"])[:10] in provisorios}
+            for f in _leer(tab) if f.get(columna) not in (None, "")]
+
+
+@app.get("/api/interno/camarco")
+def interno_camarco():
+    """Todo lo de la pestaña CAMARCO. CAC, vial y certificados salen de SUS series; las
+    cargas sociales, de los CSV de Drive (igual que /api/manoobra)."""
+    try:
+        costo = []
+        for tab, col, nombre in (("CAC", "COSTO_CONSTRUCCION", "CAC · costo de construcción"),
+                                 ("CAC", "MATERIALES", "CAC · materiales"), ("CAC", "MANO_DE_OBRA", "CAC · mano de obra"),
+                                 ("CAMARCO_VIAL", "SIN_GF", "Vial · sin gastos financieros"),
+                                 ("CAMARCO_VIAL", "CON_GF", "Vial · con gastos financieros")):
+            costo.append({"serie": tab, "columna": col, "nombre": nombre, "puntos": _mensual(tab, col, db.meses_provisorios(tab))})
+        prov = db.meses_provisorios("CAMARCO_INSUMOS_VIALES")
+        insumos = [{**c, "puntos": _mensual("CAMARCO_INSUMOS_VIALES", c["columna"], prov)}
+                   for c in camarco_insumos_viales.CATALOGO]
+        # la tasa es diaria: para el gráfico alcanza la primera de cada mes, y la última aparte
+        certificados = []
+        for tab, nombre in (("CERT_BNA_TNA_GRANDES", "Grandes empresas"), ("CERT_BNA_TNA_MIPYME", "MiPyME")):
+            pts, vistos = _mensual(tab, "VALOR"), set()
+            certificados.append({"nombre": nombre, "ultimo": pts[-1] if pts else None,
+                                 "puntos": [p for p in pts if not (p["fecha"][:7] in vistos or vistos.add(p["fecha"][:7]))]})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 503
+    coef = sorted(_leer_csv_drive("camarco_cargas_sociales_coeficiente.csv"), key=lambda c: (c.get("grupo") or "", c.get("vigencia") or ""))
+    vigente = {c["grupo"]: c["vigencia"] for c in coef}
+    return jsonify({
+        "costo": costo, "insumos": insumos, "certificados": certificados,
+        "coeficientes": [{"grupo": c["grupo"], "vigencia": c["vigencia"], "coeficiente_pct": _num(c.get("coeficiente_pct"))} for c in coef],
+        "cargas": [{"grupo": i["grupo"], "item": i.get("item"), "concepto": i.get("concepto"), "clase": i.get("clase"),
+                    "incidencia_pct": _num(i.get("incidencia_pct"))}
+                   for i in _leer_csv_drive("camarco_cargas_sociales_items.csv") if vigente.get(i.get("grupo")) == i.get("vigencia")],
+    })
+
+
+@app.get("/api/interno/gasoil")
+def interno_gasoil():
+    """Gasoil por ciudad y grado, con la estación de cada mes, y el gas oil de CAMARCO al lado."""
+    try:
+        filas = _leer("GASOIL_SURTIDOR")
+        prov = db.meses_provisorios("GASOIL_SURTIDOR")
+        camarco_go = _mensual("CAMARCO_INSUMOS_VIALES", "GAS_OIL", db.meses_provisorios("CAMARCO_INSUMOS_VIALES"))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 503
+    return jsonify({
+        "ciudades": gasoil_surtidor.CIUDADES,
+        "estaciones": gasoil_surtidor.FUENTES,
+        "series": {g: {c: gasoil_surtidor.puntos(filas, f"{c.upper()}_{g}", prov) for c in gasoil_surtidor.CIUDADES}
+                   for g in ("G2", "G3")},
+        "camarco": camarco_go,
     })
 
 
